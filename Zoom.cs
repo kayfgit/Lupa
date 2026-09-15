@@ -1,10 +1,27 @@
 using System;
 using System.Drawing;
+using System.Reflection;
 using System.Runtime.InteropServices;
+using System.Threading;
 using System.Windows.Forms;
+using Microsoft.Win32;
+
+[assembly: AssemblyTitle("Lupa")]
+[assembly: AssemblyProduct("Lupa")]
+[assembly: AssemblyDescription("Zoom in around your cursor with a hotkey")]
+[assembly: AssemblyVersion("1.0.0.0")]
+[assembly: AssemblyFileVersion("1.0.0.0")]
 
 static class Program
 {
+    const string AppName = "Lupa";
+    // The installer (installer\Lupa.iss) uses these two names to find and close a running copy.
+    const string MutexName = "Lupa-SingleInstance";
+    const string MessageWindowTitle = "LupaMessageWindow";
+    // Passed by the sign-in startup entry, so Lupa starts quietly.
+    const string StartupArg = "--startup";
+    const string RunKeyPath = @"Software\Microsoft\Windows\CurrentVersion\Run";
+
     const uint HotkeyModifiers = MOD_ALT;
     const Keys HotkeyKey = Keys.Q;
     const string HotkeyText = "Alt+Q";
@@ -18,6 +35,7 @@ static class Program
     const int HotkeyId = 1;
     const uint MOD_ALT = 0x0001;
     const uint MOD_NOREPEAT = 0x4000;
+    const int WM_CLOSE = 0x0010;
     const int WM_HOTKEY = 0x0312;
     const int WM_MOUSEMOVE = 0x0200;
     const int WM_MOUSEWHEEL = 0x020A;
@@ -66,7 +84,7 @@ static class Program
 
     class MessageWindow : NativeWindow
     {
-        public MessageWindow() { CreateHandle(new CreateParams()); }
+        public MessageWindow() { CreateHandle(new CreateParams { Caption = MessageWindowTitle }); }
 
         protected override void WndProc(ref Message m)
         {
@@ -78,6 +96,12 @@ static class Program
             {
                 updatePending = false;
                 if (zoomed) UpdateView();
+            }
+            else if (m.Msg == WM_CLOSE)
+            {
+                // Sent by the installer and uninstaller; exit through the normal path so zoom is undone.
+                Application.Exit();
+                return;
             }
             base.WndProc(ref m);
         }
@@ -127,7 +151,7 @@ static class Program
         double offsetY = vy + (p.Y - vy) * (1 - 1 / level);
         MagSetFullscreenTransform((float)level, (int)Math.Round(offsetX), (int)Math.Round(offsetY));
 
-        spotlight.Show(p.X, p.Y, level, new Size(vw, vh));
+        spotlight.Show(p.X, p.Y, level, new Rectangle(vx, vy, vw, vh));
     }
 
     // Mouse events can arrive far faster than the screen refreshes, so collapse them into
@@ -164,34 +188,78 @@ static class Program
         return CallNextHookEx(mouseHook, nCode, wParam, lParam);
     }
 
+    static bool StartsWithWindows()
+    {
+        using (var key = Registry.CurrentUser.OpenSubKey(RunKeyPath))
+            return key != null && key.GetValue(AppName) != null;
+    }
+
+    static void SetStartWithWindows(bool enabled)
+    {
+        using (var key = Registry.CurrentUser.CreateSubKey(RunKeyPath))
+        {
+            if (enabled) key.SetValue(AppName, "\"" + Application.ExecutablePath + "\" " + StartupArg);
+            else key.DeleteValue(AppName, false);
+        }
+    }
+
+    static Icon LoadTrayIcon()
+    {
+        using (var stream = Assembly.GetExecutingAssembly().GetManifestResourceStream("Lupa.ico"))
+            return new Icon(stream, SystemInformation.SmallIconSize);
+    }
+
     [STAThread]
-    static void Main()
+    static void Main(string[] args)
     {
         // Per-monitor DPI aware (v2) so cursor coordinates are real pixels.
         SetProcessDpiAwarenessContext(new IntPtr(-4));
+        bool quietStart = Array.IndexOf(args, StartupArg) >= 0;
 
+        bool firstInstance;
+        using (new Mutex(true, MutexName, out firstInstance))
+        {
+            if (!firstInstance)
+            {
+                if (!quietStart) MessageBox.Show(AppName + " is already running. Press " + HotkeyText + " to zoom.", AppName);
+                return;
+            }
+            Run(quietStart);
+        }
+    }
+
+    static void Run(bool quietStart)
+    {
         if (!MagInitialize())
         {
-            MessageBox.Show("Failed to initialize the Windows Magnification API.", "Zoom");
+            MessageBox.Show("Failed to initialize the Windows Magnification API.", AppName);
             return;
         }
 
         window = new MessageWindow();
         if (!RegisterHotKey(window.Handle, HotkeyId, HotkeyModifiers | MOD_NOREPEAT, (uint)HotkeyKey))
         {
-            MessageBox.Show("Could not register the hotkey " + HotkeyText + ". Is Zoom already running, or is another app using it?", "Zoom");
+            MessageBox.Show("Could not register the hotkey " + HotkeyText + ". Another app may be using it.", AppName);
             MagUninitialize();
             return;
         }
         spotlight = new Spotlight();
 
+        var startWithWindows = new MenuItem("Start with Windows", (s, e) => SetStartWithWindows(!StartsWithWindows()));
+        var menu = new ContextMenu(new[] { startWithWindows, new MenuItem("-"), new MenuItem("Exit", (s, e) => Application.Exit()) });
+        menu.Popup += (s, e) => startWithWindows.Checked = StartsWithWindows();
+
         var tray = new NotifyIcon
         {
-            Icon = SystemIcons.Application,
-            Text = "Zoom (" + HotkeyText + ", scroll to adjust)",
+            Icon = LoadTrayIcon(),
+            Text = AppName + " (" + HotkeyText + " to zoom, scroll to adjust)",
+            ContextMenu = menu,
             Visible = true,
         };
-        tray.ContextMenu = new ContextMenu(new[] { new MenuItem("Exit", (s, e) => Application.Exit()) });
+        if (!quietStart)
+        {
+            tray.ShowBalloonTip(5000, AppName + " is running", "Press " + HotkeyText + " to zoom in around your cursor. Scroll to change the zoom.", ToolTipIcon.None);
+        }
 
         Application.Run();
 
@@ -199,7 +267,7 @@ static class Program
         UnregisterHotKey(window.Handle, HotkeyId);
         MagUninitialize();
         tray.Visible = false;
-        spotlight.DestroyHandle();
+        spotlight.Destroy();
         window.DestroyHandle();
     }
 }
