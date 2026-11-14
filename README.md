@@ -37,3 +37,12 @@ The installer isn't digitally signed yet, so Windows may show "Windows protected
 - `package.cmd` builds `Lupa.exe` and then the installer into `dist\`. It needs [Inno Setup 6](https://jrsoftware.org/isdl.php).
 
 The hotkey, zoom limits and scroll step are set near the top of `Zoom.cs`. The spotlight's size, soft edge and dimming are set at the top of `Spotlight.cs`.
+
+## License
+
+Copyright (C) 2026 Kayf
+
+Lupa is free software: you can redistribute it and/or modify it under the
+terms of the GNU General Public License as published by the Free Software
+Foundation, either version 3 of the License, or (at your option) any later
+version. See [LICENSE](LICENSE).
