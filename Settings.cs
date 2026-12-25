@@ -30,6 +30,8 @@ class Settings
     public double ScrollStep = 25;
     // Follows Windows' "Animation effects" until the user chooses.
     public bool SmoothZoom = WindowsAnimates();
+    // Whether the mouse cursor stays visible while zoomed.
+    public bool ShowCursor = true;
 
     public bool Spotlight = true;
     // Radius and soft edge are in pixels as seen on screen, whatever the zoom.
@@ -105,6 +107,7 @@ class Settings
         flag("scroll_to_zoom", ScrollToZoom);
         number("scroll_step_percent", ScrollStep);
         flag("smooth_zoom", SmoothZoom);
+        flag("show_cursor", ShowCursor);
         flag("spotlight", Spotlight);
         number("spotlight_radius", SpotlightRadius);
         number("spotlight_edge", SpotlightEdge);
@@ -139,6 +142,7 @@ class Settings
         ReadFlag(values, "scroll_to_zoom", ref settings.ScrollToZoom);
         ReadNumber(values, "scroll_step_percent", ref settings.ScrollStep);
         ReadFlag(values, "smooth_zoom", ref settings.SmoothZoom);
+        ReadFlag(values, "show_cursor", ref settings.ShowCursor);
         ReadFlag(values, "spotlight", ref settings.Spotlight);
         ReadNumber(values, "spotlight_radius", ref settings.SpotlightRadius);
         ReadNumber(values, "spotlight_edge", ref settings.SpotlightEdge);

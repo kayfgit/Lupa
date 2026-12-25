@@ -62,6 +62,7 @@ static class Program
     [DllImport("Magnification.dll")] static extern bool MagInitialize();
     [DllImport("Magnification.dll")] static extern bool MagUninitialize();
     [DllImport("Magnification.dll")] static extern bool MagSetFullscreenTransform(float magLevel, int xOffset, int yOffset);
+    [DllImport("Magnification.dll")] static extern bool MagShowSystemCursor(bool show);
 
     [DllImport("user32.dll")] static extern bool RegisterHotKey(IntPtr hWnd, int id, uint fsModifiers, uint vk);
     [DllImport("user32.dll")] static extern bool UnregisterHotKey(IntPtr hWnd, int id);
@@ -87,6 +88,7 @@ static class Program
     // that was switched on by itself.
     static bool spotlightWhileZoomed, spotlightAlone;
     static readonly Motion motion = new Motion();
+    static bool cursorHidden;
 
     // Animation frames: a background thread asks for one per screen refresh while this is true.
     static volatile bool animating;
@@ -223,6 +225,7 @@ static class Program
     static void Animate()
     {
         motion.TargetOpacity = (zoomed ? spotlightWhileZoomed : spotlightAlone) ? 1 : 0;
+        HideCursor(zoomed && !settings.ShowCursor);
         UpdateMouseHook();
         if (!settings.SmoothZoom) motion.Finish();
         if (motion.Moving && !animating)
@@ -232,6 +235,12 @@ static class Program
             animationStarted.Set();
         }
         RequestUpdate();
+    }
+
+    // Hides the cursor everywhere, not just over Lupa's own windows.
+    static void HideCursor(bool hide)
+    {
+        if (hide != cursorHidden && MagShowSystemCursor(!hide)) cursorHidden = hide;
     }
 
     static void AnimationThread()
@@ -306,6 +315,7 @@ static class Program
     // Undoes everything at once, for closing Lupa.
     static void ResetView()
     {
+        HideCursor(false);
         spotlight.Hide();
         MagSetFullscreenTransform(1.0f, 0, 0);
         if (mouseHook != IntPtr.Zero) UnhookWindowsHookEx(mouseHook);

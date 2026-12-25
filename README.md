@@ -73,6 +73,7 @@ Changes apply right away, even while you're zoomed in.
 | Scroll to change the zoom | On | Turn it off to scroll pages as usual while zoomed in |
 | Zoom per scroll step | 25% | Lower is finer |
 | Smooth zoom | Same as Windows | Glide between zoom levels; starts off if you've turned off animations in Windows |
+| Show the mouse cursor | On | Turn it off to hide the cursor while zoomed in |
 
 **Spotlight**
 
