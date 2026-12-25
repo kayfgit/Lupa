@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Runtime.InteropServices;
 using System.Windows.Forms;
 
@@ -49,7 +50,7 @@ sealed class Hotkey
 
     static Hotkey()
     {
-        for (int i = 0; i <= 9; i++) Names[Keys.D0 + i] = i.ToString();
+        for (int i = 0; i <= 9; i++) Names[Keys.D0 + i] = i.ToString(CultureInfo.InvariantCulture);
     }
 
     public Hotkey(Modifiers modifiers, Keys key)
@@ -66,10 +67,17 @@ sealed class Hotkey
     {
         switch (key)
         {
-            case Keys.ShiftKey: case Keys.LShiftKey: case Keys.RShiftKey:
-            case Keys.ControlKey: case Keys.LControlKey: case Keys.RControlKey:
-            case Keys.Menu: case Keys.LMenu: case Keys.RMenu:
-            case Keys.LWin: case Keys.RWin:
+            case Keys.ShiftKey:
+            case Keys.LShiftKey:
+            case Keys.RShiftKey:
+            case Keys.ControlKey:
+            case Keys.LControlKey:
+            case Keys.RControlKey:
+            case Keys.Menu:
+            case Keys.LMenu:
+            case Keys.RMenu:
+            case Keys.LWin:
+            case Keys.RWin:
                 return true;
         }
         return false;
@@ -109,11 +117,11 @@ sealed class Hotkey
         {
             if (!IsSet) return "Not set";
             string name = StoredName(Key);
-            if (name.StartsWith("Oem"))
+            if (name.StartsWith("Oem", StringComparison.Ordinal))
             {
                 // The high bit marks a dead key (such as ~ on some layouts); the character is still right.
                 char typed = (char)(MapVirtualKey((uint)Key, MAPVK_VK_TO_CHAR) & 0x7FFF);
-                if (typed > ' ') name = char.ToUpper(typed).ToString();
+                if (typed > ' ') name = char.ToUpper(typed, CultureInfo.CurrentCulture).ToString();
             }
             return Join(name);
         }

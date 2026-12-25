@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Drawing;
+using System.Globalization;
 using System.Runtime.InteropServices;
 using System.Windows.Forms;
 
@@ -71,7 +72,7 @@ class SettingsWindow : Form
         base.WndProc(ref m);
         if (m.Msg == WM_DPICHANGED)
         {
-            var suggested = (Rectangle)Marshal.PtrToStructure(m.LParam, typeof(Rectangle)); // left, top, right, bottom
+            var suggested = Marshal.PtrToStructure<Rectangle>(m.LParam); // left, top, right, bottom
             Build(m.WParam.ToInt32() & 0xFFFF);
             Location = suggested.Location;
         }
@@ -209,7 +210,7 @@ class SettingsWindow : Form
 
     void ZoomRow(string text, int x, ref int y, double min, double max, Func<double> get, Action<double> set)
     {
-        SliderRow(text, x, ref y, min, max, 0.25, v => v.ToString("0.##") + "x", get, set).Multiplying = true;
+        SliderRow(text, x, ref y, min, max, 0.25, v => v.ToString("0.##", CultureInfo.CurrentCulture) + "x", get, set).Multiplying = true;
     }
 
     Slider SliderRow(string text, int x, ref int y, double min, double max, double step, Func<double, string> format, Func<double> get, Action<double> set)

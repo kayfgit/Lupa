@@ -196,7 +196,7 @@ class Spotlight
         FreeImage();
         var header = new BITMAPINFOHEADER
         {
-            biSize = Marshal.SizeOf(typeof(BITMAPINFOHEADER)),
+            biSize = Marshal.SizeOf<BITMAPINFOHEADER>(),
             biWidth = size.Width,
             biHeight = -size.Height, // top-down rows
             biPlanes = 1,
@@ -248,7 +248,7 @@ class Spotlight
         {
             var info = new UPDATELAYEREDWINDOWINFO
             {
-                cbSize = Marshal.SizeOf(typeof(UPDATELAYEREDWINDOWINFO)),
+                cbSize = Marshal.SizeOf<UPDATELAYEREDWINDOWINFO>(),
                 hdcSrc = memDc,
                 pptDst = pin(new POINT { X = x, Y = y }),
                 psize = pin(new SIZE { CX = part.Width, CY = part.Height }),

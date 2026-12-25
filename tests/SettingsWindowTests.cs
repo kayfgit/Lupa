@@ -1,6 +1,7 @@
 using System;
 using System.Drawing;
 using System.Linq;
+using System.Runtime.ExceptionServices;
 using System.Threading;
 using System.Windows.Forms;
 using Xunit;
@@ -19,12 +20,12 @@ public class SettingsWindowTests
         thread.SetApartmentState(ApartmentState.STA);
         thread.Start();
         thread.Join();
-        if (failure != null) throw new Exception(failure.Message, failure);
+        if (failure != null) ExceptionDispatchInfo.Capture(failure).Throw();
     }
 
     static T Find<T>(Control parent, string name) where T : Control
     {
-        return All(parent).OfType<T>().First(c => c.AccessibleName != null && c.AccessibleName.StartsWith(name));
+        return All(parent).OfType<T>().First(c => c.AccessibleName != null && c.AccessibleName.StartsWith(name, StringComparison.Ordinal));
     }
 
     static System.Collections.Generic.IEnumerable<Control> All(Control parent)

@@ -76,7 +76,7 @@ static class Program
     [DllImport("user32.dll")] static extern IntPtr SetWindowsHookEx(int idHook, LowLevelMouseProc proc, IntPtr hMod, uint threadId);
     [DllImport("user32.dll")] static extern bool UnhookWindowsHookEx(IntPtr hook);
     [DllImport("user32.dll")] static extern IntPtr CallNextHookEx(IntPtr hook, int nCode, IntPtr wParam, IntPtr lParam);
-    [DllImport("kernel32.dll")] static extern IntPtr GetModuleHandle(string name);
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] static extern IntPtr GetModuleHandle(string name);
 
     static Settings settings;
     static string settingsPath;
@@ -361,7 +361,7 @@ static class Program
 
     static uint MouseData(IntPtr hookInfo)
     {
-        return ((MSLLHOOKSTRUCT)Marshal.PtrToStructure(hookInfo, typeof(MSLLHOOKSTRUCT))).mouseData;
+        return Marshal.PtrToStructure<MSLLHOOKSTRUCT>(hookInfo).mouseData;
     }
 
     // Returns true if the button is a hotkey and other apps shouldn't see it.

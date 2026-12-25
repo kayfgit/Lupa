@@ -119,7 +119,7 @@ class Settings
         foreach (var line in text.Split('\n'))
         {
             int equals = line.IndexOf('=');
-            if (equals > 0 && !line.TrimStart().StartsWith("#"))
+            if (equals > 0 && !line.TrimStart().StartsWith("#", StringComparison.Ordinal))
                 values[line.Substring(0, equals).Trim()] = line.Substring(equals + 1).Trim();
         }
 

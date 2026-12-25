@@ -93,10 +93,11 @@ The settings are stored in `%APPDATA%\Lupa\Lupa.ini`. To carry Lupa on a USB sti
 
 `build.cmd` builds `Lupa.exe` with the C# compiler that comes with Windows, so there's nothing to install. `package.cmd` also builds the installer into `dist\`, and needs [Inno Setup 6](https://jrsoftware.org/isdl.php).
 
-The tests need the [.NET SDK](https://dotnet.microsoft.com/download):
+The checks need the [.NET 10 SDK](https://dotnet.microsoft.com/download). CI runs them on every pull request, and also installs, runs and uninstalls Lupa:
 
 ```powershell
-dotnet test tests
+dotnet format whitespace tests   # formatter
+dotnet test tests                # linter and tests
 ```
 
 | File | What's in it |

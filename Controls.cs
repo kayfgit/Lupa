@@ -1,6 +1,7 @@
 using System;
 using System.Drawing;
 using System.Drawing.Drawing2D;
+using System.Globalization;
 using System.Windows.Forms;
 using Microsoft.Win32;
 
@@ -323,7 +324,7 @@ class Slider : Control
 
     public double Minimum, Maximum = 1, Step = 1;
     public bool Multiplying;
-    public Func<double, string> Format = v => v.ToString();
+    public Func<double, string> Format = v => v.ToString(CultureInfo.CurrentCulture);
     public Action<double> Moved;
 
     public Slider(Theme theme, float scale)
