@@ -1,0 +1,60 @@
+# Runs the real app on virtual monitors in several layouts, since most people (and the author) have just one.
+name: Monitors
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: monitors-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  monitors:
+    runs-on: windows-2025
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Build
+        shell: cmd
+        run: |
+          mkdir run
+          call build.cmd
+          copy Lupa.exe run\
+          "%WINDIR%\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /out:run\Monitors.exe /r:System.Windows.Forms.dll /r:System.Drawing.dll tests\monitors\Monitors.cs
+
+      # Amyuni's virtual display driver. The checksum makes sure it's still the file this was set up with.
+      - name: Virtual monitor driver from the cache
+        uses: actions/cache@v4
+        with:
+          path: driver.zip
+          key: usbmmidd-629B51E9
+
+      - name: Add two virtual monitors
+        shell: pwsh
+        run: |
+          # The site doesn't always answer, hence the cache and the retries.
+          if (-not (Test-Path driver.zip)) {
+            Invoke-WebRequest https://www.amyuni.com/downloads/usbmmidd_v2.zip -OutFile driver.zip -ConnectionTimeoutSeconds 20 -MaximumRetryCount 5 -RetryIntervalSec 10
+          }
+          if ((Get-FileHash driver.zip).Hash -ne '629B51E9944762BAE73948171C65D09A79595CF4C771A82EBC003FBBA5B24F51') { throw 'The driver download has changed' }
+          Expand-Archive driver.zip driver
+          Set-Location (Get-ChildItem driver -Recurse -Filter deviceinstaller64.exe | Select-Object -First 1).DirectoryName
+          $install = Start-Process ./deviceinstaller64.exe 'install usbmmidd.inf usbmmidd' -PassThru -NoNewWindow
+          if (-not $install.WaitForExit(60000)) { $install.Kill(); throw 'Installing the driver hung' }
+          1..2 | ForEach-Object { ./deviceinstaller64.exe enableidd 1; Start-Sleep 3 }
+
+      - name: Test
+        shell: pwsh
+        run: ./run/Monitors.exe run/Lupa.exe
+
+      - uses: actions/upload-artifact@v5
+        if: always()
+        with:
+          name: captures
+          path: run/*.png
