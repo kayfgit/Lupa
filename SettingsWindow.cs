@@ -22,6 +22,8 @@ class SettingsWindow : Form
     public Func<Hotkey, bool> IsHotkeyFree = hotkey => true;
     public Func<bool> GetStartWithWindows = () => false;
     public Action<bool> SetStartWithWindows = enabled => { };
+    // The largest the window may be. Replaced in tests.
+    public Func<Size> AvailableSize;
 
     readonly Settings settings;
     Theme theme;
@@ -42,6 +44,7 @@ class SettingsWindow : Form
         MaximizeBox = false;
         StartPosition = FormStartPosition.CenterScreen;
         KeyPreview = true;
+        AvailableSize = () => (IsHandleCreated ? Screen.FromHandle(Handle) : Screen.FromPoint(Cursor.Position)).WorkingArea.Size;
         Build(GetDpiForSystem());
     }
 
@@ -104,6 +107,8 @@ class SettingsWindow : Form
         scale = dpi / 96f;
         theme = new Theme();
         SuspendLayout();
+        // Also undoes any scrolling, which would shift everything placed below.
+        AutoScroll = false;
         refreshers.Clear();
         while (Controls.Count > 0) Controls[0].Dispose();
 
@@ -153,9 +158,23 @@ class SettingsWindow : Form
         reset.Click += (s, e) => Reset();
         Controls.Add(reset);
 
-        ClientSize = new Size(S(2 * Margins + 2 * ColumnWidth + ColumnGap), bottom + S(Margins - 6));
+        FitTo(new Size(S(2 * Margins + 2 * ColumnWidth + ColumnGap), bottom + S(Margins - 6)));
         RefreshControls();
         ResumeLayout();
+    }
+
+    // Makes the window big enough for its content, or as big as the screen allows with scroll bars for the rest.
+    void FitTo(Size content)
+    {
+        var border = SizeFromClientSize(Size.Empty);
+        var available = AvailableSize() - border;
+        var size = content;
+        if (content.Height > available.Height) size.Width += SystemInformation.VerticalScrollBarWidth;
+        if (size.Width > available.Width) size.Height += SystemInformation.HorizontalScrollBarHeight;
+        AutoScrollMinSize = content;
+        // Setting the minimum size turns scrolling on, even when everything fits.
+        AutoScroll = content.Height > available.Height || content.Width > available.Width;
+        ClientSize = new Size(Math.Min(size.Width, available.Width), Math.Min(size.Height, available.Height));
     }
 
     void RefreshControls()

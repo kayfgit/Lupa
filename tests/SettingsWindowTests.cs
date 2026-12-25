@@ -128,8 +128,9 @@ public class SettingsWindowTests
 
     // What Windows sends when the window is dragged to a monitor with different scaling.
     [Theory]
-    [InlineData(96, 144)]
-    [InlineData(192, 96)]
+    // Small sizes, because Windows limits windows to the size of the screens, and CI has a small one.
+    [InlineData(72, 96)]
+    [InlineData(96, 72)]
     public void ResizesForTheMonitorItIsOn(int from, int to)
     {
         OnUiThread(() =>
@@ -145,6 +146,31 @@ public class SettingsWindowTests
                 // Nothing is cut off, and there's still just one of everything.
                 Assert.All(window.Controls.Cast<Control>(), c => Assert.True(window.ClientRectangle.Contains(c.Bounds), c.Text + c.AccessibleName));
                 Assert.Equal(4, All(window).OfType<HotkeyBox>().Count());
+            }
+        });
+    }
+
+    // A small laptop with large scaling: the window is taller than the screen, so it scrolls.
+    [Fact]
+    public void FitsOnASmallScreen()
+    {
+        OnUiThread(() =>
+        {
+            using (var window = new SettingsWindow(new Settings(), SystemIcons.Application) { AvailableSize = () => new Size(900, 400) })
+            {
+                ChangeDpi(window, 96);
+                Assert.InRange(window.Width, 800, 900);
+                Assert.InRange(window.Height, 300, 400);
+                // Everything can be scrolled to, without having to scroll sideways.
+                Assert.True(window.VerticalScroll.Visible);
+                Assert.False(window.HorizontalScroll.Visible);
+                Assert.True(window.DisplayRectangle.Height >= window.Controls.Cast<Control>().Max(c => c.Bottom));
+
+                // Rebuilding while scrolled down doesn't misplace anything.
+                int top = window.Controls.Cast<Control>().Min(c => c.Top);
+                window.AutoScrollPosition = new Point(0, 100);
+                ChangeDpi(window, 96);
+                Assert.Equal(top, window.Controls.Cast<Control>().Min(c => c.Top));
             }
         });
     }
