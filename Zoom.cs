@@ -98,8 +98,11 @@ static class Program
     // Where the cursor was when the view was last updated.
     static POINT followed;
     // Windows reports a mouse move just before the cursor gets there, so the view would stop one step
-    // short. This checks again shortly after.
+    // short. This keeps checking until the cursor has been still for a few ticks; the first tick can come
+    // before the cursor has moved.
     static System.Windows.Forms.Timer catchUpTimer;
+    const int StillTicksToStop = 5;
+    static int stillTicks;
 
     static IntPtr mouseHook;
     // Held in a field so the delegate isn't garbage collected while the hook is installed.
@@ -269,6 +272,7 @@ static class Program
         POINT p;
         GetCursorPos(out p);
         followed = p;
+        stillTicks = 0;
         int vx = GetSystemMetrics(SM_XVIRTUALSCREEN), vy = GetSystemMetrics(SM_YVIRTUALSCREEN);
         int vw = GetSystemMetrics(SM_CXVIRTUALSCREEN), vh = GetSystemMetrics(SM_CYVIRTUALSCREEN);
         double level = motion.Level;
@@ -295,8 +299,8 @@ static class Program
     {
         POINT p;
         GetCursorPos(out p);
-        if (p.X == followed.X && p.Y == followed.Y) catchUpTimer.Stop();
-        else UpdateView();
+        if (p.X != followed.X || p.Y != followed.Y) UpdateView();
+        else if (++stillTicks >= StillTicksToStop) catchUpTimer.Stop();
     }
 
     // Undoes everything at once, for closing Lupa.
