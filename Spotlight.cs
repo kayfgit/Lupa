@@ -102,11 +102,8 @@ class Spotlight
 
     // What the windows currently show.
     double drawnLevel, drawnOpacity, drawnOuter;
-    Rectangle drawnScreen;
-    // The lowest zoom level the image is big enough for.
-    double coveredLevel;
-    // Size of the whole image; each half window shows half of its width.
-    Size size;
+    // How far the image goes from the circle's center to each side. The halves meet at the center.
+    Padding reach;
 
     // The image, kept only while it's changing: at 1x it's four times the size of the screen.
     IntPtr memDc, bitmap, oldBitmap, bits;
@@ -121,36 +118,33 @@ class Spotlight
         drawnLevel = 0;
     }
 
-    // Centers the clear circle on desktop point (x, y). The image is twice the size of the magnified
-    // view with the circle in the middle, so it covers the view wherever the cursor is, and following
-    // the cursor is just a window move; it's only redrawn when the zoom or opacity changes.
-    //
-    // targetLevel is where the zoom is heading. The image is made big enough for the whole way there,
-    // so each frame only has to redraw the circle. Pass moving = false once the last frame is reached.
+    // Centers the clear circle on desktop point (x, y); following the cursor is just a window move.
+    // targetLevel is where the zoom is heading, and moving is false once it's there.
     public void Show(int x, int y, double level, double targetLevel, double opacity, bool moving, Rectangle screen)
     {
         // The halves meet at x. At 1x, a right half starting exactly at the screen's left edge would
         // cover the whole monitor, so keep the seam a pixel inside; a 1px shift isn't visible.
         x = Math.Max(x, screen.Left + 1);
 
-        if (level != drawnLevel || opacity != drawnOpacity || screen != drawnScreen)
+        var needed = moving ? ReachFrom(new Point(x, y), screen, Math.Min(level, targetLevel)) : ReachFromAnywhere(screen, level);
+        bool covered = Covers(reach, needed);
+        if (level != drawnLevel || opacity != drawnOpacity || !covered)
         {
-            double lowest = Math.Min(level, targetLevel);
-            bool newImage = bitmap == IntPtr.Zero || screen != drawnScreen || lowest < coveredLevel;
+            bool newImage = bitmap == IntPtr.Zero || !covered;
             if (newImage)
             {
-                coveredLevel = lowest;
-                size = new Size(2 * (int)Math.Ceiling(screen.Width / lowest) + 2, 2 * (int)Math.Ceiling(screen.Height / lowest) + 2);
+                // Some room for the cursor to move before the animation is over.
+                int spareX = moving ? screen.Width / 8 : 0, spareY = moving ? screen.Height / 8 : 0;
+                reach = new Padding(needed.Left + spareX, needed.Top + spareY, needed.Right + spareX, needed.Bottom + spareY);
                 CreateImage();
             }
-            Redraw(x, y - size.Height / 2, level, opacity, newImage);
+            Redraw(x, y - reach.Top, level, opacity, newImage);
             drawnLevel = level;
             drawnOpacity = opacity;
-            drawnScreen = screen;
         }
         else
         {
-            Move(x, y - size.Height / 2);
+            Move(x, y - reach.Top);
         }
         if (!moving) FreeImage();
 
@@ -163,6 +157,27 @@ class Spotlight
             }
             visible = true;
         }
+    }
+
+    // How far the image must go to cover the magnified view with the cursor at this point. While zooming,
+    // this keeps the image near the size of the screens; big ones take long enough to make the mouse lag.
+    internal static Padding ReachFrom(Point cursor, Rectangle screen, double level)
+    {
+        return new Padding(
+            (int)Math.Ceiling((cursor.X - screen.Left) / level) + 1, (int)Math.Ceiling((cursor.Y - screen.Top) / level) + 1,
+            (int)Math.Ceiling((screen.Right - cursor.X) / level) + 1, (int)Math.Ceiling((screen.Bottom - cursor.Y) / level) + 1);
+    }
+
+    // Enough for any cursor position, so that once zoomed the image never has to be redrawn.
+    internal static Padding ReachFromAnywhere(Rectangle screen, double level)
+    {
+        int x = (int)Math.Ceiling(screen.Width / level) + 1, y = (int)Math.Ceiling(screen.Height / level) + 1;
+        return new Padding(x, y, x, y);
+    }
+
+    static bool Covers(Padding reach, Padding needed)
+    {
+        return reach.Left >= needed.Left && reach.Top >= needed.Top && reach.Right >= needed.Right && reach.Bottom >= needed.Bottom;
     }
 
     public void Hide()
@@ -186,7 +201,7 @@ class Spotlight
     {
         const uint flags = SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE;
         IntPtr batch = BeginDeferWindowPos(2);
-        batch = DeferWindowPos(batch, left.Handle, IntPtr.Zero, seamX - size.Width / 2, top, 0, 0, flags);
+        batch = DeferWindowPos(batch, left.Handle, IntPtr.Zero, seamX - reach.Left, top, 0, 0, flags);
         batch = DeferWindowPos(batch, right.Handle, IntPtr.Zero, seamX, top, 0, 0, flags);
         if (batch != IntPtr.Zero) EndDeferWindowPos(batch);
     }
@@ -197,8 +212,8 @@ class Spotlight
         var header = new BITMAPINFOHEADER
         {
             biSize = Marshal.SizeOf<BITMAPINFOHEADER>(),
-            biWidth = size.Width,
-            biHeight = -size.Height, // top-down rows
+            biWidth = reach.Horizontal,
+            biHeight = -reach.Vertical, // top-down rows
             biPlanes = 1,
             biBitCount = 32,
         };
@@ -220,17 +235,17 @@ class Spotlight
 
     void Redraw(int seamX, int top, double level, double opacity, bool newImage)
     {
-        int w = size.Width, h = size.Height;
+        int w = reach.Horizontal, h = reach.Vertical;
         double radius = radiusOnScreen / level, edge = edgeOnScreen / level;
         var whole = new Rectangle(0, 0, w, h);
         // Only the circle changes, plus whatever it covered in the previous frame.
-        int reach = (int)Math.Ceiling(Math.Max(radius + edge, drawnOuter)) + 1;
-        var changed = newImage ? whole : Rectangle.Intersect(whole, new Rectangle(w / 2 - reach, h / 2 - reach, 2 * reach, 2 * reach));
+        int outer = (int)Math.Ceiling(Math.Max(radius + edge, drawnOuter)) + 1;
+        var changed = newImage ? whole : Rectangle.Intersect(whole, new Rectangle(reach.Left - outer, reach.Top - outer, 2 * outer, 2 * outer));
         drawnOuter = radius + edge;
 
-        FillPixels(bits, w, h, changed, radius, edge, dimAlpha);
-        Upload(left, new Rectangle(0, 0, w / 2, h), changed, seamX - w / 2, top, opacity);
-        Upload(right, new Rectangle(w / 2, 0, w / 2, h), changed, seamX, top, opacity);
+        FillPixels(bits, w, new Point(reach.Left, reach.Top), changed, radius, edge, dimAlpha);
+        Upload(left, new Rectangle(0, 0, reach.Left, h), changed, seamX - reach.Left, top, opacity);
+        Upload(right, new Rectangle(reach.Left, 0, reach.Right, h), changed, seamX, top, opacity);
     }
 
     // Shows the given part of the image in a half window, refreshing only what changed.
@@ -265,11 +280,11 @@ class Spotlight
         }
     }
 
-    // Draws one area of the image. Pixels are premultiplied BGRA; since the dimming is black, only the
+    // Draws one area of an image that's w pixels wide. Pixels are premultiplied BGRA; since the dimming is black, only the
     // alpha byte is set.
-    internal static void FillPixels(IntPtr bits, int w, int h, Rectangle area, double radius, double edge, int dimAlpha)
+    internal static void FillPixels(IntPtr bits, int w, Point center, Rectangle area, double radius, double edge, int dimAlpha)
     {
-        double cx = w / 2.0, cy = h / 2.0, outer = radius + edge;
+        double cx = center.X, cy = center.Y, outer = radius + edge;
 
         var dimRow = new int[area.Width];
         for (int x = 0; x < area.Width; x++) dimRow[x] = dimAlpha << 24;

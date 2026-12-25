@@ -87,13 +87,13 @@ The settings are stored in `%APPDATA%\Lupa\Lupa.ini`. To carry Lupa on a USB sti
 
 ## Known limitations
 
-- Only tested with a single monitor.
+- Several monitors are only tested with virtual ones, in different sizes and positions. If you have the real thing, [tell us how it goes](https://github.com/kayfgit/Lupa/issues/2).
 
 ## Building from source
 
 `build.cmd` builds `Lupa.exe` with the C# compiler that comes with Windows, so there's nothing to install. `package.cmd` also builds the installer into `dist\`, and needs [Inno Setup 6](https://jrsoftware.org/isdl.php).
 
-The checks need the [.NET 10 SDK](https://dotnet.microsoft.com/download). CI runs them on every pull request, and also installs, runs and uninstalls Lupa:
+The checks need the [.NET 10 SDK](https://dotnet.microsoft.com/download). CI runs them on every pull request. It also installs, runs and uninstalls Lupa, and tries it on virtual monitors in several layouts:
 
 ```powershell
 dotnet format whitespace tests   # formatter

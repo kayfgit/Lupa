@@ -255,6 +255,14 @@ static class Program
         UpdateView();
     }
 
+    // Windows shows desktop position (screen position / level + offset), both counted from the main
+    // monitor's top-left corner, wherever the other monitors are. This offset keeps the cursor on screen
+    // where it would be unzoomed, with everything around it magnified away from it.
+    internal static int ViewOffset(int cursor, double level)
+    {
+        return (int)Math.Round(cursor * (1 - 1 / level));
+    }
+
     // Pans the magnified view so it follows the cursor, then moves the spotlight onto it.
     static void UpdateView()
     {
@@ -274,12 +282,7 @@ static class Program
         }
         else
         {
-            // Offsets are the top-left of the magnified region, in unmagnified desktop coordinates.
-            // Scaling the cursor's position across the desktop onto the pannable range keeps the cursor
-            // on screen where it would be unzoomed, with the content under it magnified around it.
-            double offsetX = vx + (p.X - vx) * (1 - 1 / level);
-            double offsetY = vy + (p.Y - vy) * (1 - 1 / level);
-            MagSetFullscreenTransform((float)level, (int)Math.Round(offsetX), (int)Math.Round(offsetY));
+            MagSetFullscreenTransform((float)level, ViewOffset(p.X, level), ViewOffset(p.Y, level));
         }
 
         if (motion.Opacity > 0)

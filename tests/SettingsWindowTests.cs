@@ -2,6 +2,7 @@ using System;
 using System.Drawing;
 using System.Linq;
 using System.Runtime.ExceptionServices;
+using System.Runtime.InteropServices;
 using System.Threading;
 using System.Windows.Forms;
 using Xunit;
@@ -123,6 +124,37 @@ public class SettingsWindowTests
                 Assert.False(Find<Switch>(window, "Remember the last zoom").Checked);
             }
         });
+    }
+
+    // What Windows sends when the window is dragged to a monitor with different scaling.
+    [Theory]
+    [InlineData(96, 144)]
+    [InlineData(192, 96)]
+    public void ResizesForTheMonitorItIsOn(int from, int to)
+    {
+        OnUiThread(() =>
+        {
+            using (var window = new SettingsWindow(new Settings(), SystemIcons.Application))
+            {
+                ChangeDpi(window, from);
+                var before = window.ClientSize;
+                ChangeDpi(window, to);
+                Assert.InRange(window.ClientSize.Width, before.Width * to / from - 4, before.Width * to / from + 4);
+                Assert.InRange(window.ClientSize.Height, before.Height * to / from - 12, before.Height * to / from + 12);
+                Assert.Equal(new Point(-1500, 40), window.Location);
+                // Nothing is cut off, and there's still just one of everything.
+                Assert.All(window.Controls.Cast<Control>(), c => Assert.True(window.ClientRectangle.Contains(c.Bounds), c.Text + c.AccessibleName));
+                Assert.Equal(4, All(window).OfType<HotkeyBox>().Count());
+            }
+        });
+    }
+
+    [DllImport("user32.dll")] static extern IntPtr SendMessage(IntPtr hwnd, int message, IntPtr w, int[] suggested);
+
+    static void ChangeDpi(Form window, int dpi)
+    {
+        const int WM_DPICHANGED = 0x02E0;
+        SendMessage(window.Handle, WM_DPICHANGED, (IntPtr)(dpi | dpi << 16), new[] { -1500, 40, -500, 700 });
     }
 
     [Fact]

@@ -43,6 +43,19 @@ public class MotionTests
         Assert.InRange(motion.Level, 1, midway);
     }
 
+    // Windows puts desktop position d at (d - offset) * level, counted from the main monitor's corner, so
+    // positions on monitors to the left or above are negative.
+    [Theory]
+    [InlineData(300, 2)]
+    [InlineData(3000, 3.5)]
+    [InlineData(-1000, 2)]
+    [InlineData(-1920, 20)]
+    public void CursorStaysInPlaceOnAnyMonitor(int cursor, double level)
+    {
+        double shownAt = (cursor - Program.ViewOffset(cursor, level)) * level;
+        Assert.InRange(shownAt, cursor - level, cursor + level);
+    }
+
     [Fact]
     public void FinishJumpsToTheEnd()
     {

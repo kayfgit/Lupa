@@ -53,6 +53,13 @@ class SettingsWindow : Form
         if (dpi != (int)Math.Round(scale * 96)) Build(dpi);
     }
 
+    protected override void OnLoad(EventArgs e)
+    {
+        base.OnLoad(e);
+        // Its size may have changed to fit the monitor's scaling after it was placed.
+        CenterToScreen();
+    }
+
     protected override void OnActivated(EventArgs e)
     {
         base.OnActivated(e);

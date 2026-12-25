@@ -12,7 +12,7 @@ public class SpotlightTests
         try
         {
             foreach (var step in steps)
-                Spotlight.FillPixels(pin.AddrOfPinnedObject(), w, h, step.Item1, step.Item2, step.Item3, 200);
+                Spotlight.FillPixels(pin.AddrOfPinnedObject(), w, new Point(w / 2, h / 2), step.Item1, step.Item2, step.Item3, 200);
         }
         finally { pin.Free(); }
         return pixels;
@@ -35,6 +35,27 @@ public class SpotlightTests
     {
         var pixels = Paint(100, 60, Tuple.Create(new Rectangle(0, 0, 100, 60), 10.0, 0.0));
         foreach (int pixel in pixels) Assert.True(Alpha(pixel) == 0 || Alpha(pixel) == 200);
+    }
+
+    // The image has to reach every corner of every monitor, and still cover them all from any cursor position
+    // once the zoom has settled.
+    [Theory]
+    [InlineData(0, 0, 1920, 1080)]
+    [InlineData(-1920, -200, 2944, 1080)] // a monitor to the left, higher than the main one
+    [InlineData(-3840, -2160, 7680, 4320)]
+    public void ReachesAllMonitors(int left, int top, int width, int height)
+    {
+        var screen = new Rectangle(left, top, width, height);
+        foreach (double level in new[] { 1, 1.37, 2, 20 })
+            foreach (var cursor in new[] { screen.Location, new Point(screen.Right - 1, screen.Bottom - 1), Point.Empty })
+                foreach (var reach in new[] { Spotlight.ReachFrom(cursor, screen, level), Spotlight.ReachFromAnywhere(screen, level) })
+                {
+                    // What's visible: the screens, shrunk towards the cursor.
+                    Assert.True(cursor.X - reach.Left <= cursor.X + (screen.Left - cursor.X) / level);
+                    Assert.True(cursor.Y - reach.Top <= cursor.Y + (screen.Top - cursor.Y) / level);
+                    Assert.True(cursor.X + reach.Right >= cursor.X + (screen.Right - cursor.X) / level);
+                    Assert.True(cursor.Y + reach.Bottom >= cursor.Y + (screen.Bottom - cursor.Y) / level);
+                }
     }
 
     // Animation frames only redraw the area around the circle; the result has to be the same as a full redraw.
