@@ -190,13 +190,14 @@ class Settings
         catch (UnauthorizedAccessException) { return new Settings(); }
     }
 
-    // Returns false if the file couldn't be written; the settings still apply until Lupa closes.
-    public bool Save(string path)
+    // Writes text from Serialize. Returns false if the file couldn't be written; the settings still
+    // apply until Lupa closes.
+    public static bool Write(string path, string text)
     {
         try
         {
             Directory.CreateDirectory(Path.GetDirectoryName(path));
-            File.WriteAllText(path, Serialize());
+            File.WriteAllText(path, text);
             return true;
         }
         catch (IOException) { return false; }

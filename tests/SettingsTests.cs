@@ -105,7 +105,7 @@ public class SettingsTests
         try
         {
             Assert.Equal(2, Settings.Load(path).StartZoom);
-            Assert.True(new Settings { StartZoom = 4 }.Save(path));
+            Assert.True(Settings.Write(path, new Settings { StartZoom = 4 }.Serialize()));
             Assert.Equal(4, Settings.Load(path).StartZoom);
         }
         finally { Directory.Delete(folder, true); }

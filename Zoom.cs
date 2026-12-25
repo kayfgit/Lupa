@@ -95,6 +95,12 @@ static class Program
     static double lastFrame;
     static int updatePending;
 
+    // Where the cursor was when the view was last updated.
+    static POINT followed;
+    // Windows reports a mouse move just before the cursor gets there, so the view would stop one step
+    // short. This checks again shortly after.
+    static System.Windows.Forms.Timer catchUpTimer;
+
     static IntPtr mouseHook;
     // Held in a field so the delegate isn't garbage collected while the hook is installed.
     static readonly LowLevelMouseProc mouseProc = MouseHookProc;
@@ -109,6 +115,9 @@ static class Program
     // Tries again to get a zoom hotkey that another app has.
     static System.Windows.Forms.Timer retryTimer;
     static System.Windows.Forms.Timer saveTimer;
+    static readonly object saveLock = new object();
+    // Settings text waiting to be written, or null.
+    static string unsavedText;
 
     static MessageWindow window;
     static Spotlight spotlight;
@@ -251,6 +260,7 @@ static class Program
     {
         POINT p;
         GetCursorPos(out p);
+        followed = p;
         int vx = GetSystemMetrics(SM_XVIRTUALSCREEN), vy = GetSystemMetrics(SM_YVIRTUALSCREEN);
         int vw = GetSystemMetrics(SM_CXVIRTUALSCREEN), vh = GetSystemMetrics(SM_CYVIRTUALSCREEN);
         double level = motion.Level;
@@ -274,7 +284,16 @@ static class Program
 
         if (motion.Opacity > 0)
             spotlight.Show(p.X, p.Y, level, motion.TargetLevel, motion.Opacity, motion.Moving, new Rectangle(vx, vy, vw, vh));
+        catchUpTimer.Enabled = level != 1 || motion.Opacity > 0;
         UpdateMouseHook();
+    }
+
+    static void CatchUp()
+    {
+        POINT p;
+        GetCursorPos(out p);
+        if (p.X == followed.X && p.Y == followed.Y) catchUpTimer.Stop();
+        else UpdateView();
     }
 
     // Undoes everything at once, for closing Lupa.
@@ -472,11 +491,29 @@ static class Program
         saveTimer.Start();
     }
 
-    static void SaveNow()
+    // Writes in the background: a virus scanner can hold a file up for over a second, and until this
+    // thread is back the mouse would be stuck too (see MouseHookProc).
+    static void SaveInBackground()
     {
-        if (!saveTimer.Enabled) return;
         saveTimer.Stop();
-        settings.Save(settingsPath);
+        Interlocked.Exchange(ref unsavedText, settings.Serialize());
+        ThreadPool.QueueUserWorkItem(state => WriteUnsaved());
+    }
+
+    static void WriteUnsaved()
+    {
+        lock (saveLock)
+        {
+            string text = Interlocked.Exchange(ref unsavedText, null);
+            if (text != null) Settings.Write(settingsPath, text);
+        }
+    }
+
+    // For closing Lupa: returns once everything is written.
+    static void FinishSaving()
+    {
+        if (saveTimer.Enabled) Interlocked.Exchange(ref unsavedText, settings.Serialize());
+        WriteUnsaved();
     }
 
     static void ShowSettings()
@@ -565,8 +602,10 @@ static class Program
 
         holdTimer = new System.Windows.Forms.Timer { Interval = 15 };
         holdTimer.Tick += (s, e) => HoldTick();
+        catchUpTimer = new System.Windows.Forms.Timer { Interval = 15 };
+        catchUpTimer.Tick += (s, e) => CatchUp();
         saveTimer = new System.Windows.Forms.Timer { Interval = 500 };
-        saveTimer.Tick += (s, e) => SaveNow();
+        saveTimer.Tick += (s, e) => SaveInBackground();
         retryTimer = new System.Windows.Forms.Timer { Interval = 5000 };
         retryTimer.Tick += (s, e) => RegisterHotkeys();
 
@@ -585,9 +624,18 @@ static class Program
         tray.DoubleClick += (s, e) => ShowSettings();
         tray.BalloonTipClicked += (s, e) => ShowSettings();
 
+        // Windows loads its magnifier the first time a thread really zooms, which takes about half a
+        // second. Get that over with now, with a zoom too small to see, so the first real one is instant.
+        MagSetFullscreenTransform(1.0001f, 0, 0);
+        MagSetFullscreenTransform(1.0f, 0, 0);
+
         bool hotkeyWorks = RegisterHotkeys();
         UpdateMouseHook();
-        if (!hotkeyWorks)
+        if (!hotkeyWorks && !quietStart)
+        {
+            ShowSettings();
+        }
+        else if (!hotkeyWorks)
         {
             tray.ShowBalloonTip(10000, settings.ZoomHotkey.DisplayText + " is used by another app", "Click here to choose a different hotkey for " + AppName + ".", ToolTipIcon.Warning);
         }
@@ -599,8 +647,8 @@ static class Program
         Application.Run();
 
         StopZoom();
-        SaveNow();
         ResetView();
+        FinishSaving();
         foreach (int id in registered.Keys) UnregisterHotKey(window.Handle, id);
         MagUninitialize();
         tray.Visible = false;
