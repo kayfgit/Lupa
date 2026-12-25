@@ -1,0 +1,59 @@
+# Formatting, linting, tests and the installer, on every push to main and every pull request.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    # Lupa uses Windows APIs, so it only builds on Windows.
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Restore
+        run: dotnet restore tests
+
+      - name: Format
+        run: dotnet format whitespace tests --no-restore --verify-no-changes
+
+      # The analyzers run as part of the build, and any warning fails it.
+      - name: Lint and type check
+        run: dotnet build tests --no-restore
+
+      - name: Test
+        run: dotnet test tests --no-build
+
+  installer:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Inno Setup
+        shell: pwsh
+        run: |
+          if (-not (Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")) { choco install innosetup --yes --no-progress }
+
+      # Builds with the compiler that comes with Windows, the same way releases are made.
+      - name: Build the app and installer
+        shell: cmd
+        run: package.cmd
+
+      - name: Install, run and uninstall
+        shell: pwsh
+        run: .github/test-installer.ps1

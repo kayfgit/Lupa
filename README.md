@@ -1,42 +1,114 @@
-# Lupa
+<p align="center">
+  <img src="docs/icon.svg" width="112" alt="">
+</p>
 
-A small Windows screen magnifier that zooms in around your cursor with a hotkey.
+<h1 align="center">Lupa</h1>
 
-## Features
+<p align="center">
+  Press a hotkey, zoom in around your cursor.<br>
+  A tiny screen magnifier for Windows that stays out of the way.
+</p>
 
-- **Zoom with a hotkey:** press **Alt+Q** to zoom in 2x around your cursor. Press **Alt+Q** again to zoom back out.
-- **Follows your cursor:** while zoomed, the view pans as you move the mouse, so the cursor never leaves the screen.
-- **Scroll to change the zoom:** scroll up to zoom in and down to zoom out, anywhere from 1x to 20x. Scrolling out to 1x keeps you in zoom mode; only Alt+Q turns it off. While zoomed, scrolling controls the zoom instead of the app under the cursor.
-- **Spotlight:** a clear circle stays around your cursor and the rest of the screen is dimmed, so it's easy to see where you're pointing.
-- **Runs in the tray:** Lupa sits in the system tray. Right-click its icon for:
-  - **Start with Windows**, to start Lupa when you sign in.
-  - **Exit**, to close Lupa.
-- **Lightweight:** a single small program with no extra dependencies.
+<p align="center">
+  <a href="https://github.com/kayfgit/Lupa/raw/main/dist/LupaSetup-1.1.0.0.exe"><b>Download</b></a> ·
+  <a href="#using-lupa">Using Lupa</a> ·
+  <a href="#settings">Settings</a> ·
+  <a href="CHANGELOG.md">Changelog</a>
+</p>
 
-## Requirements
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/settings-dark.png">
+    <img src="docs/settings-light.png" width="720" alt="Lupa's settings: hotkeys on the left, zoom and spotlight options on the right">
+  </picture>
+</p>
 
-Windows 10 (version 1703 or later) or Windows 11.
+## TL;DR
+
+- **What it does:** press a hotkey and the screen zooms in around your cursor. Scroll to zoom further, press it again to go back.
+- **Why use it:** there's no toolbar or window in the way. The view follows your mouse, and everything except the spot you're pointing at is dimmed.
+- **Make it yours:** pick any hotkey or an extra mouse button, and adjust everything else in one window.
+- **What it costs you:** nothing. It's free and open source, one small program with nothing else to install.
 
 ## Install
 
-1. Download and run `LupaSetup-<version>.exe`.
-2. Choose whether Lupa should start when you sign in (on by default) and whether to add a desktop shortcut.
+1. Download and run [LupaSetup-1.1.0.0.exe](https://github.com/kayfgit/Lupa/raw/main/dist/LupaSetup-1.1.0.0.exe). It installs for your account only, so it doesn't ask for administrator rights.
+2. Windows may show "Windows protected your PC", because the installer isn't signed. Click **More info**, then **Run anyway**.
 
-Lupa installs for your user account only, so no administrator rights are needed. Uninstall it from **Settings → Apps**.
+To update, run the newer installer; your settings stay. To uninstall, use **Settings › Apps**.
 
-The installer isn't digitally signed yet, so Windows may show "Windows protected your PC". Click **More info → Run anyway** to continue.
+Lupa needs Windows 10 (version 1703 or later) or Windows 11.
+
+## Using Lupa
+
+| To | Do this |
+|---|---|
+| Zoom in or back out | Press **Alt+Q** |
+| Change how far you're zoomed in | Scroll |
+| Look around | Move the mouse; the view follows |
+| Open the settings | Double-click Lupa's icon next to the clock, or open Lupa again |
+| Close Lupa | Right-click its icon, then **Exit** |
+
+If another app already uses Alt+Q, Lupa tells you and lets you choose a different hotkey.
+
+## Settings
+
+Changes apply right away, even while you're zoomed in.
+
+**Hotkeys.** Click one, then press the new combination. Extra mouse buttons work too. All but the first are optional.
+
+| Hotkey | What it does |
+|---|---|
+| Zoom | Switches zoom on and off, or zooms only while you **hold** it |
+| Zoom in, Zoom out | Change the zoom without a mouse wheel. They only work while zoomed in, so keys like Page Up are fine |
+| Spotlight on or off | Dims the screen around the cursor, with or without zoom. Handy for presenting |
+
+**Zoom**
+
+| Setting | Default |  |
+|---|---|---|
+| Starting zoom | 2x | How far the hotkey zooms in |
+| Remember the last zoom | Off | Start where you left off instead, even after a restart |
+| Smallest and largest zoom | 1x, 20x | How far scrolling can go |
+| Scroll to change the zoom | On | Turn it off to scroll pages as usual while zoomed in |
+| Zoom per scroll step | 25% | Lower is finer |
+| Smooth zoom | Same as Windows | Glide between zoom levels; starts off if you've turned off animations in Windows |
+
+**Spotlight**
+
+| Setting | Default |  |
+|---|---|---|
+| Dim the screen around the cursor | On | Whether zooming in also turns on the spotlight |
+| Circle radius | 200 px | |
+| Soft edge | 40 px | 0 makes the circle sharp |
+| Darkness | 67% | 100% is solid black |
+
+The settings are stored in `%APPDATA%\Lupa\Lupa.ini`. To carry Lupa on a USB stick, put an empty `Lupa.ini` next to `Lupa.exe` and it keeps them there instead.
 
 ## Known limitations
 
-- Only tested with a single monitor.
-- If another app already uses Alt+Q, Lupa can't register the hotkey and will tell you when it starts.
+- Several monitors are only tested with virtual ones, in different sizes and positions. If you have the real thing, [tell us how it goes](https://github.com/kayfgit/Lupa/issues/2).
 
 ## Building from source
 
-- `build.cmd` builds `Lupa.exe` using the C# compiler included with Windows (.NET Framework 4).
-- `package.cmd` builds `Lupa.exe` and then the installer into `dist\`. It needs [Inno Setup 6](https://jrsoftware.org/isdl.php).
+`build.cmd` builds `Lupa.exe` with the C# compiler that comes with Windows, so there's nothing to install. `package.cmd` also builds the installer into `dist\`, and needs [Inno Setup 6](https://jrsoftware.org/isdl.php).
 
-The hotkey, zoom limits and scroll step are set near the top of `Zoom.cs`. The spotlight's size, soft edge and dimming are set at the top of `Spotlight.cs`.
+The checks need the [.NET 10 SDK](https://dotnet.microsoft.com/download). CI runs them on every pull request. It also installs, runs and uninstalls Lupa, and tries it on virtual monitors in several layouts:
+
+```powershell
+dotnet format whitespace tests   # formatter
+dotnet test tests                # linter and tests
+```
+
+| File | What's in it |
+|---|---|
+| `Zoom.cs` | The app itself: hotkeys, mouse, zooming, tray icon |
+| `Spotlight.cs` | The dimmed area around the cursor |
+| `Motion.cs` | Smooth movement between zoom levels |
+| `Hotkey.cs`, `Settings.cs` | Hotkeys and settings, and how they're stored |
+| `SettingsWindow.cs`, `Controls.cs` | The settings window |
+
+`docs\make-icon.py` draws the icon and `docs\screenshots.ps1` the pictures above.
 
 ## License
 
