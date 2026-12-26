@@ -16,6 +16,7 @@ public class SettingsTests
         Assert.Equal(2, settings.InitialZoom());
         Assert.Equal(1.25, settings.StepFactor);
         Assert.False(settings.RememberZoom);
+        Assert.True(settings.ShowCursor);
     }
 
     [Fact]
@@ -41,6 +42,7 @@ public class SettingsTests
                 ScrollToZoom = false,
                 ScrollStep = 40,
                 SmoothZoom = false,
+                ShowCursor = false,
                 Spotlight = false,
                 SpotlightRadius = 300,
                 SpotlightEdge = 0,

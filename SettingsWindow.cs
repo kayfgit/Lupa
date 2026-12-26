@@ -144,6 +144,7 @@ class SettingsWindow : Form
         SwitchRow("Scroll to change the zoom", x, ref y, () => settings.ScrollToZoom, v => settings.ScrollToZoom = v, true);
         SliderRow("Zoom per scroll step", x, ref y, 5, 100, 5, v => v + "%", () => settings.ScrollStep, v => settings.ScrollStep = v);
         SwitchRow("Smooth zoom", x, ref y, () => settings.SmoothZoom, v => settings.SmoothZoom = v, true);
+        SwitchRow("Show the mouse cursor", x, ref y, () => settings.ShowCursor, v => settings.ShowCursor = v, true);
 
         y += S(SectionGap);
         Heading("Spotlight", x, ref y);

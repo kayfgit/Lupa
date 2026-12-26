@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Features
+
+* a setting to hide the mouse cursor while zoomed in; it stays visible unless you turn it off
+
 ## 1.1.0 (2026-12-25)
 
 **TL;DR**

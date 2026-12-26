@@ -111,6 +111,8 @@ public class SettingsWindowTests
                 Assert.True(settings.RememberZoom);
                 Find<Choice>(window, "Zoom only while holding").Checked = true;
                 Assert.True(settings.HoldToZoom);
+                Find<Switch>(window, "Show the mouse cursor").Checked = false;
+                Assert.False(settings.ShowCursor);
 
                 // Raising the smallest zoom pushes the starting zoom up, and its slider follows.
                 Find<Slider>(window, "Smallest zoom").Moved(4);
@@ -120,6 +122,7 @@ public class SettingsWindowTests
                 All(window).OfType<FlatButton>().First(b => b.Text == "Reset to defaults").PerformClickForTest();
                 Assert.False(settings.RememberZoom);
                 Assert.False(settings.HoldToZoom);
+                Assert.True(settings.ShowCursor);
                 Assert.Equal(2, settings.StartZoom);
                 Assert.False(Find<Switch>(window, "Remember the last zoom").Checked);
             }
