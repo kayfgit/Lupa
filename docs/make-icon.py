@@ -7,7 +7,7 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw
 
-TILE, LENS, CURSOR = "#15171c", "#8fd3f4", "#ffffff"
+TILE, LENS, CURSOR = "#000000", "#ffffff", "#8fd3f4"
 # On a 256 x 256 grid.
 CORNER = 58
 CENTER, RADIUS, STROKE = 112, 58, 18

@@ -1,0 +1,300 @@
+import { Theme } from "theme.slint";
+
+// In each control the TouchArea comes after the FocusScope, and so on top of it: a FocusScope keeps the
+// click that gives it focus to itself.
+
+// The outline around whatever has keyboard focus.
+component FocusRing inherits Rectangle {
+    in property <bool> shown;
+    border-width: 2px;
+    border-color: Theme.accent;
+    opacity: shown ? 1 : 0;
+}
+
+export component Label inherits Text {
+    color: Theme.text;
+    font-size: 14px;
+    vertical-alignment: center;
+}
+
+export component Card inherits Rectangle {
+    in property <string> title;
+    accessible-role: groupbox;
+    accessible-label: title;
+    vertical-stretch: 0;
+    VerticalLayout {
+        spacing: 8px;
+        Text {
+            text: root.title;
+            color: Theme.text;
+            font-size: 15px;
+            font-weight: 600;
+        }
+        Rectangle {
+            background: Theme.card;
+            border-radius: 10px;
+            border-width: 1px;
+            border-color: Theme.card-line;
+            VerticalLayout {
+                padding: 6px;
+                padding-left: 16px;
+                padding-right: 16px;
+                @children
+            }
+        }
+    }
+}
+
+// A label with a control at the right edge.
+export component Row inherits Rectangle {
+    in property <string> text;
+    in property <bool> first;
+    height: 42px;
+    if !first: Rectangle { y: 0; height: 1px; background: Theme.divider; }
+    HorizontalLayout {
+        spacing: 12px;
+        Label { text: root.text; horizontal-stretch: 1; accessible-role: none; }
+        VerticalLayout { alignment: center; @children }
+    }
+}
+
+export component Toggle inherits Rectangle {
+    in property <string> label;
+    in property <bool> checked;
+    callback toggled(bool);
+    property <bool> keyboard;
+    width: 42px;
+    height: 22px;
+    accessible-role: switch;
+    accessible-label: label;
+    accessible-checkable: true;
+    accessible-checked: checked;
+    accessible-action-default => { root.toggled(!root.checked); }
+
+    FocusRing { x: -4px; y: -4px; width: parent.width + 8px; height: parent.height + 8px; border-radius: self.height / 2; shown: focus.has-focus && root.keyboard; }
+    Rectangle {
+        border-radius: self.height / 2;
+        background: root.checked ? (touch.has-hover ? Theme.accent-hover : Theme.accent) : (touch.has-hover ? Theme.field : transparent);
+        border-width: root.checked ? 0px : 1.5px;
+        border-color: Theme.line;
+        animate background { duration: 150ms; }
+        Rectangle {
+            property <length> size: touch.has-hover ? 14px : 12px;
+            width: size + (touch.pressed ? 3px : 0px);
+            height: size;
+            y: (parent.height - self.height) / 2;
+            x: root.checked ? parent.width - self.width - (parent.height - self.height) / 2 : (parent.height - self.height) / 2;
+            border-radius: self.height / 2;
+            background: root.checked ? Theme.on-accent : Theme.line;
+            animate x, width, height { duration: 150ms; easing: ease-out; }
+            animate background { duration: 150ms; }
+        }
+    }
+    focus := FocusScope {
+        focus-gained(reason) => { root.keyboard = reason == FocusReason.tab-navigation; }
+        key-pressed(event) => {
+            if (event.text == " " || event.text == "\n") { root.toggled(!root.checked); return accept; }
+            reject
+        }
+    }
+    touch := TouchArea { clicked => { focus.focus(); root.toggled(!root.checked); } }
+}
+
+// Moves by `step`, or evenly in multiples with `multiplying` (for zoom levels).
+export component ValueSlider inherits Rectangle {
+    in property <string> label;
+    in property <float> value;
+    in property <float> minimum: 0;
+    in property <float> maximum: 1;
+    in property <float> step: 1;
+    in property <bool> multiplying;
+    in property <string> text;
+    callback moved(float);
+    property <bool> keyboard;
+
+    property <length> knob: 18px;
+    property <length> travel: 132px;
+    property <float> position: Math.clamp(multiplying ? Math.log(value / minimum, 10) / Math.log(maximum / minimum, 10) : (value - minimum) / (maximum - minimum), 0, 1);
+
+    pure function value-at(position: float) -> float {
+        multiplying ? minimum * Math.pow(maximum / minimum, Math.clamp(position, 0, 1)) : minimum + (maximum - minimum) * Math.clamp(position, 0, 1)
+    }
+    function move-to(v: float) {
+        property-changed(Math.clamp(Math.round(v / step) * step, minimum, maximum));
+    }
+    function property-changed(v: float) { if (v != value) { root.moved(v); } }
+
+    width: 206px;
+    height: 28px;
+    accessible-role: slider;
+    accessible-label: label;
+    accessible-value: text;
+    accessible-value-minimum: minimum;
+    accessible-value-maximum: maximum;
+    accessible-value-step: step;
+    accessible-action-increment => { root.move-to(root.value + root.step); }
+    accessible-action-decrement => { root.move-to(root.value - root.step); }
+
+    FocusRing { x: -6px; width: root.travel + root.knob + 12px; border-radius: 8px; shown: focus.has-focus && root.keyboard; }
+    Rectangle { x: root.knob / 2; width: root.travel; height: 4px; border-radius: 2px; background: Theme.track; }
+    Rectangle { x: root.knob / 2; width: root.travel * root.position; height: 4px; border-radius: 2px; background: Theme.accent; }
+    Rectangle {
+        x: root.travel * root.position;
+        width: root.knob;
+        height: root.knob;
+        border-radius: self.height / 2;
+        background: Theme.dark ? #2e2e2e : #ffffff;
+        border-width: 1px;
+        border-color: Theme.dark ? #ffffff1f : #0b1a2b2e;
+        Rectangle {
+            property <length> size: touch.pressed ? 8px : touch.has-hover ? 12px : 10px;
+            width: size;
+            height: size;
+            border-radius: size / 2;
+            background: Theme.accent;
+            animate width, height, border-radius { duration: 120ms; easing: ease-out; }
+        }
+    }
+    Label { x: root.width - self.width; width: 56px; height: 100%; text: root.text; horizontal-alignment: right; color: Theme.muted; accessible-role: none; }
+
+    focus := FocusScope {
+        focus-gained(reason) => { root.keyboard = reason == FocusReason.tab-navigation; }
+        key-pressed(event) => {
+            if (event.text == Key.LeftArrow || event.text == Key.DownArrow) { root.move-to(root.value - root.step); return accept; }
+            if (event.text == Key.RightArrow || event.text == Key.UpArrow) { root.move-to(root.value + root.step); return accept; }
+            if (event.text == Key.PageDown) { root.move-to(root.value-at(root.position - 0.1)); return accept; }
+            if (event.text == Key.PageUp) { root.move-to(root.value-at(root.position + 0.1)); return accept; }
+            if (event.text == Key.Home) { root.move-to(root.minimum); return accept; }
+            if (event.text == Key.End) { root.move-to(root.maximum); return accept; }
+            reject
+        }
+    }
+    touch := TouchArea {
+        width: root.travel + root.knob;
+        x: 0;
+        function follow() { root.move-to(root.value-at((self.mouse-x - root.knob / 2) / root.travel)); }
+        pointer-event(event) => { if (event.kind == PointerEventKind.down && event.button == PointerEventButton.left) { focus.focus(); root.keyboard = false; self.follow(); } }
+        moved => { self.follow(); }
+    }
+}
+
+// A button.
+export component FieldButton inherits Rectangle {
+    in property <string> label: text;
+    in property <string> text;
+    in property <bool> quiet;
+    callback clicked;
+    property <bool> keyboard;
+    height: 30px;
+    min-width: content.preferred-width + 28px;
+    accessible-role: button;
+    accessible-label: label;
+    accessible-action-default => { root.clicked(); }
+
+    FocusRing { x: -3px; y: -3px; width: parent.width + 6px; height: parent.height + 6px; border-radius: 9px; shown: focus.has-focus && root.keyboard; }
+    Rectangle {
+        border-radius: 6px;
+        background: touch.has-hover ? Theme.field-hover : Theme.field;
+        animate background { duration: 120ms; }
+        content := Label { width: 100%; height: 100%; text: root.text; horizontal-alignment: center; color: root.quiet ? Theme.muted : Theme.text; accessible-role: none; }
+    }
+    focus := FocusScope {
+        focus-gained(reason) => { root.keyboard = reason == FocusReason.tab-navigation; }
+        key-pressed(event) => {
+            if (event.text == " " || event.text == "\n") { root.clicked(); return accept; }
+            reject
+        }
+    }
+    touch := TouchArea { clicked => { focus.focus(); root.clicked(); } }
+}
+
+// Shows a hotkey. Clicking it asks for a new one; the keys themselves are read in ui.rs, since only
+// Windows knows exactly which ones were pressed.
+export component HotkeyButton inherits Rectangle {
+    in property <string> label;
+    in property <string> hotkey;
+    in property <bool> is-set;
+    in property <bool> recording;
+    in property <bool> waiting;
+    callback record;
+    callback cancel;
+    property <bool> keyboard;
+    width: 176px;
+    height: 30px;
+    accessible-role: button;
+    accessible-label: label + " hotkey: " + (waiting ? "press the new keys" : hotkey);
+    accessible-action-default => { root.start(); }
+    function start() { if (!root.recording) { focus.focus(); root.record(); } }
+
+    FocusRing { x: -3px; y: -3px; width: parent.width + 6px; height: parent.height + 6px; border-radius: 9px; shown: focus.has-focus && root.keyboard && !root.recording; }
+    Rectangle {
+        border-radius: 6px;
+        background: touch.has-hover ? Theme.field-hover : Theme.field;
+        border-width: root.recording ? 1.5px : Theme.contrast ? 1px : 0px;
+        border-color: root.recording ? Theme.accent : Theme.card-line;
+        animate background { duration: 120ms; }
+        Label {
+            width: 100%;
+            height: 100%;
+            text: root.waiting ? "Press keys..." : root.hotkey;
+            color: root.waiting ? Theme.accent : root.is-set ? Theme.text : Theme.muted;
+            horizontal-alignment: center;
+            overflow: elide;
+            accessible-role: none;
+        }
+    }
+    focus := FocusScope {
+        focus-gained(reason) => { root.keyboard = reason == FocusReason.tab-navigation; }
+        focus-lost => { if (root.recording) { root.cancel(); } }
+        key-pressed(event) => {
+            if (event.text == " " || event.text == "\n") { root.start(); return accept; }
+            reject
+        }
+    }
+    touch := TouchArea { clicked => { root.start(); } }
+}
+
+// Two options side by side, with the chosen one raised.
+export component Choice inherits Rectangle {
+    in property <string> label;
+    in property <[string]> options;
+    in property <int> chosen;
+    callback choose(int);
+    property <bool> keyboard;
+    height: 30px;
+    accessible-role: radio-group;
+    accessible-label: label;
+
+    FocusRing { x: -3px; y: -3px; width: parent.width + 6px; height: parent.height + 6px; border-radius: 9px; shown: focus.has-focus && root.keyboard; }
+    Rectangle { border-radius: 6px; background: Theme.field; }
+    Rectangle {
+        property <length> slot: (root.width - 4px) / options.length;
+        x: 2px + slot * root.chosen;
+        width: slot;
+        height: root.height - 4px;
+        border-radius: 5px;
+        background: Theme.accent;
+        animate x { duration: 160ms; easing: ease-out; }
+    }
+    focus := FocusScope {
+        focus-gained(reason) => { root.keyboard = reason == FocusReason.tab-navigation; }
+        key-pressed(event) => {
+            if (event.text == Key.LeftArrow || event.text == Key.UpArrow) { root.choose(Math.max(0, root.chosen - 1)); return accept; }
+            if (event.text == Key.RightArrow || event.text == Key.DownArrow) { root.choose(Math.min(options.length - 1, root.chosen + 1)); return accept; }
+            reject
+        }
+    }
+    HorizontalLayout {
+        padding: 2px;
+        for option[i] in options: Rectangle {
+            horizontal-stretch: 1;
+            accessible-role: radio-button;
+            accessible-label: option;
+            accessible-checkable: true;
+            accessible-checked: i == root.chosen;
+            accessible-action-default => { root.choose(i); }
+            Label { text: option; horizontal-alignment: center; color: i == root.chosen ? Theme.on-accent : Theme.text; accessible-role: none; animate color { duration: 160ms; } }
+            TouchArea { clicked => { focus.focus(); root.choose(i); } }
+        }
+    }
+}

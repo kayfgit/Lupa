@@ -1,0 +1,82 @@
+import { Theme } from "theme.slint";
+import { State } from "state.slint";
+import { ScrollView } from "std-widgets.slint";
+import { HotkeyField } from "hotkey-field.slint";
+import { Card, Row, Toggle, ValueSlider, FieldButton, Choice } from "controls.slint";
+export component SettingsWindow inherits Window {
+    out property <length> content-width: content.preferred-width;
+    out property <length> content-height: content.preferred-height;
+    out property <length> window-width: self.width;
+    out property <length> window-height: self.height;
+    property <bool> dark: Theme.dark;
+    changed dark => { State.theme-changed(); }
+
+    title: "Lupa settings";
+    icon: @image-url("../docs/icon.svg");
+    background: Theme.back;
+    default-font-family: Theme.font;
+    default-font-size: 14px;
+    width: Math.min(root.content-width, State.available-width);
+    height: Math.min(root.content-height, State.available-height);
+    forward-focus: keys;
+
+    keys := FocusScope {
+        focus-on-tab-navigation: false;
+        key-pressed(event) => {
+            if (event.text == Key.Escape) { State.dismiss(); return accept; }
+            reject
+        }
+        ScrollView {
+            content-width: root.content-width;
+            content-height: root.content-height;
+            content := HorizontalLayout {
+                width: self.preferred-width;
+                height: self.preferred-height;
+                padding: 24px;
+                spacing: 24px;
+                VerticalLayout {
+                    width: 400px;
+                    spacing: 20px;
+                    Card {
+                        title: "Hotkeys";
+                        Row { first: true; text: "Zoom"; HotkeyField { label: "Zoom"; index: 0; } }
+                        Row { text: "How it works"; Choice { width: 176px; label: "How the zoom hotkey works"; options: ["Press", "Hold"]; chosen: State.prefs.hold-to-zoom ? 1 : 0; choose(i) => { State.prefs.hold-to-zoom = i == 1; State.edited(); State.mode-changed(); } } }
+                        Row { text: "Zoom in"; HotkeyField { label: "Zoom in"; index: 1; } }
+                        Row { text: "Zoom out"; HotkeyField { label: "Zoom out"; index: 2; } }
+                        Row { text: "Spotlight on or off"; HotkeyField { label: "Spotlight on or off"; index: 3; } }
+                    }
+                    Text { text: State.hint; color: State.hint-is-problem ? Theme.danger : Theme.muted; font-size: 13px; wrap: word-wrap; height: 36px; accessible-label: State.hint; }
+                    Card {
+                        title: "Lupa";
+                        Row { first: true; text: "Start with Windows"; Toggle { label: "Start with Windows"; checked: State.start-with-windows; toggled(v) => { State.start-with-windows = v; State.startup-changed(v); } } }
+                    }
+                    Rectangle { vertical-stretch: 1; }
+                    HorizontalLayout { alignment: start; FieldButton { text: "Reset to defaults"; clicked => { State.reset(); } } }
+                }
+                VerticalLayout {
+                    width: 400px;
+                    spacing: 20px;
+                    alignment: start;
+                    Card {
+                        title: "Zoom";
+                        Row { first: true; text: "Starting zoom"; ValueSlider { label: "Starting zoom"; minimum: 1; maximum: 20; step: 0.25; multiplying: true; value: State.prefs.start-zoom; text: State.zoom-text(self.value); moved(v) => { State.prefs.start-zoom = v; State.edited(); } } }
+                        Row { text: "Remember the last zoom"; Toggle { label: "Remember the last zoom"; checked: State.prefs.remember-zoom; toggled(v) => { State.prefs.remember-zoom = v; State.edited(); } } }
+                        Row { text: "Smallest zoom"; ValueSlider { label: "Smallest zoom"; minimum: 1; maximum: 10; step: 0.25; multiplying: true; value: State.prefs.min-zoom; text: State.zoom-text(self.value); moved(v) => { State.prefs.min-zoom = v; State.edited(); } } }
+                        Row { text: "Largest zoom"; ValueSlider { label: "Largest zoom"; minimum: 2; maximum: 20; step: 0.25; multiplying: true; value: State.prefs.max-zoom; text: State.zoom-text(self.value); moved(v) => { State.prefs.max-zoom = v; State.edited(); } } }
+                        Row { text: "Scroll to change the zoom"; Toggle { label: "Scroll to change the zoom"; checked: State.prefs.scroll-to-zoom; toggled(v) => { State.prefs.scroll-to-zoom = v; State.edited(); } } }
+                        Row { text: "Zoom per scroll step"; ValueSlider { label: "Zoom per scroll step"; minimum: 5; maximum: 100; step: 5; value: State.prefs.scroll-step; text: self.value + "%"; moved(v) => { State.prefs.scroll-step = v; State.edited(); } } }
+                        Row { text: "Smooth zoom"; Toggle { label: "Smooth zoom"; checked: State.prefs.smooth-zoom; toggled(v) => { State.prefs.smooth-zoom = v; State.edited(); } } }
+                        Row { text: "Show the mouse cursor"; Toggle { label: "Show the mouse cursor"; checked: State.prefs.show-cursor; toggled(v) => { State.prefs.show-cursor = v; State.edited(); } } }
+                    }
+                    Card {
+                        title: "Spotlight";
+                        Row { first: true; text: "Dim around the cursor"; Toggle { label: "Dim the screen around the cursor"; checked: State.prefs.spotlight; toggled(v) => { State.prefs.spotlight = v; State.edited(); } } }
+                        Row { text: "Circle radius"; ValueSlider { label: "Circle radius"; minimum: 50; maximum: 600; step: 10; value: State.prefs.spotlight-radius; text: self.value + " px"; moved(v) => { State.prefs.spotlight-radius = v; State.edited(); } } }
+                        Row { text: "Soft edge"; ValueSlider { label: "Soft edge"; minimum: 0; maximum: 200; step: 5; value: State.prefs.spotlight-edge; text: self.value + " px"; moved(v) => { State.prefs.spotlight-edge = v; State.edited(); } } }
+                        Row { text: "Darkness"; ValueSlider { label: "Darkness"; minimum: 10; maximum: 100; step: 1; value: State.prefs.spotlight-darkness; text: self.value + "%"; moved(v) => { State.prefs.spotlight-darkness = v; State.edited(); } } }
+                    }
+                }
+            }
+        }
+    }
+}

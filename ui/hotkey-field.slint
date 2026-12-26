@@ -1,0 +1,13 @@
+import { State } from "state.slint";
+import { HotkeyButton } from "controls.slint";
+
+// The button for one of State's hotkeys.
+export component HotkeyField inherits HotkeyButton {
+    in property <int> index;
+    hotkey: State.hotkeys[index].text;
+    is-set: State.hotkeys[index].is-set;
+    recording: State.recording == index;
+    waiting: State.recording == index && State.waiting;
+    record => { State.record(index); }
+    cancel => { State.cancel-recording(); }
+}

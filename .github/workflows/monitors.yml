@@ -1,4 +1,5 @@
-# Runs the real app on virtual monitors in several layouts, since most people (and the author) have just one.
+# Runs the real app: on virtual monitors in several layouts, since most people (and the author) have just
+# one, and by clicking through its windows.
 name: Monitors
 
 on:
@@ -16,16 +17,18 @@ concurrency:
 jobs:
   monitors:
     runs-on: windows-2025
-    timeout-minutes: 15
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v5
+
+      - uses: Swatinem/rust-cache@v2
 
       - name: Build
         shell: cmd
         run: |
+          cargo build --locked || exit /b 1
           mkdir run
-          call build.cmd
-          copy Lupa.exe run\
+          copy target\debug\lupa.exe run\Lupa.exe
           "%WINDIR%\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /out:run\Monitors.exe /r:System.Windows.Forms.dll /r:System.Drawing.dll tests\monitors\Monitors.cs
 
       # Amyuni's virtual display driver. The checksum makes sure it's still the file this was set up with.
@@ -49,9 +52,14 @@ jobs:
           if (-not $install.WaitForExit(60000)) { $install.Kill(); throw 'Installing the driver hung' }
           1..2 | ForEach-Object { ./deviceinstaller64.exe enableidd 1; Start-Sleep 3 }
 
-      - name: Test
+      - name: Zoom and spotlight
         shell: pwsh
         run: ./run/Monitors.exe run/Lupa.exe
+
+      - name: Settings window and tray panel
+        if: always()
+        shell: pwsh
+        run: ./tests/windows.ps1 run/Lupa.exe
 
       - uses: actions/upload-artifact@v5
         if: always()

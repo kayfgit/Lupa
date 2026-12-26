@@ -1,0 +1,47 @@
+// What both windows show, and what they tell ui.rs. Every window has its own copy.
+
+export struct Prefs {
+    hold-to-zoom: bool,
+    start-zoom: float,
+    remember-zoom: bool,
+    min-zoom: float,
+    max-zoom: float,
+    scroll-to-zoom: bool,
+    scroll-step: float,
+    smooth-zoom: bool,
+    show-cursor: bool,
+    spotlight: bool,
+    spotlight-radius: float,
+    spotlight-edge: float,
+    spotlight-darkness: float,
+}
+
+export struct HotkeyText { text: string, is-set: bool }
+
+export global State {
+    in-out property <Prefs> prefs;
+    in-out property <bool> start-with-windows;
+    // In the order of the rows: zoom, zoom in, zoom out, spotlight.
+    in property <[HotkeyText]> hotkeys;
+    // Which of them is waiting for new keys, or -1, and whether they've been pressed yet.
+    in property <int> recording: -1;
+    in property <bool> waiting;
+    in property <string> hint;
+    in property <bool> hint-is-problem;
+    // The most room the window may take.
+    in property <length> available-width: 10000px;
+    in property <length> available-height: 10000px;
+
+    callback edited;
+    callback mode-changed;
+    callback startup-changed(bool);
+    callback reset;
+    callback record(int);
+    callback cancel-recording;
+    callback dismiss;
+    callback theme-changed;
+    callback open-settings;
+    callback exit;
+
+    public pure function zoom-text(v: float) -> string { Math.round(v * 100) / 100 + "x" }
+}

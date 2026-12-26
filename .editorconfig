@@ -5,19 +5,10 @@ charset = utf-8
 insert_final_newline = true
 trim_trailing_whitespace = true
 
-[*.{cs,ps1,py}]
+[*.{cs,ps1,py,rs,slint}]
 indent_style = space
 indent_size = 4
 
-[*.{csproj,yml}]
+[*.yml]
 indent_style = space
 indent_size = 2
-
-[*.cs]
-# Lupa is one small program, not a library: no namespaces, and nothing outside derives from its classes.
-dotnet_diagnostic.CA1050.severity = none
-dotnet_diagnostic.CA1852.severity = none
-# Settings spell out their defaults, even "off".
-dotnet_diagnostic.CA1805.severity = none
-# Windows calls that are only cosmetic or can't fail in a way worth handling.
-dotnet_diagnostic.CA1806.severity = none

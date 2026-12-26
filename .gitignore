@@ -2,3 +2,4 @@ bin/
 obj/
 .env
 Lupa.ini
+/target/
