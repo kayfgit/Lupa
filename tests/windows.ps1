@@ -19,6 +19,9 @@ public static class T {
   [DllImport("user32.dll")] public static extern IntPtr SetThreadDpiAwarenessContext(IntPtr v);
   [DllImport("user32.dll")] public static extern void keybd_event(byte k,byte s,uint f,UIntPtr e);
   [DllImport("user32.dll")] public static extern void mouse_event(uint f,int x,int y,int d,UIntPtr e);
+  [StructLayout(LayoutKind.Sequential)] struct ICON { public int cb; public IntPtr hwnd; public int id; public Guid guid; }
+  [DllImport("shell32.dll")] static extern int Shell_NotifyIconGetRect(ref ICON i,out RECT r);
+  public static RECT TrayIcon(){ RECT r; var i=new ICON{hwnd=Find("LupaMessageWindow"),id=1}; i.cb=Marshal.SizeOf(typeof(ICON)); Shell_NotifyIconGetRect(ref i,out r); return r; }
   public static IntPtr Find(string t){return FindWindow(null,t);}
   // The title alone could be any window that is called Lupa.
   public static IntPtr Panel(){return FindWindow("Window Class","Lupa");}
@@ -65,7 +68,14 @@ Keys 0x1B; Start-Sleep -Milliseconds 400; Check 'Esc closes settings' ([T]::Find
 $null=[T]::PostMessage([T]::Find('LupaMessageWindow'),0x8002,0,0); Start-Sleep -Milliseconds 900; Check 'settings open again' ([T]::Find('Lupa settings') -ne 0)
 $null=[T]::PostMessage([T]::Find('Lupa settings'),0x10,0,0); Start-Sleep -Milliseconds 600
 $p.Refresh(); Check 'Lupa still runs after closing settings' (-not $p.HasExited); "  settings closed: {0:N1} MB working set, {1:N1} MB commit" -f ($p.WorkingSet64/1MB),($p.PrivateMemorySize64/1MB)
-function OpenPanel { $null=[T]::PostMessage([T]::Find('LupaMessageWindow'),0x8004,0,0x205); for($i=0;$i -lt 40 -and [T]::Panel() -eq 0;$i++){Start-Sleep -Milliseconds 50}; Start-Sleep -Milliseconds 600; $script:w=[T]::Panel() }
+# A real click, because Windows only lets a program come to the front right after one. If the icon is among the
+# hidden ones, Windows gives the place of the arrow that shows them; a single left click on the icon does nothing.
+function OnIcon { $r=[T]::TrayIcon(); $null=[T]::SetCursorPos(($r.L+$r.R)/2,($r.T+$r.B)/2); Start-Sleep -Milliseconds 200 }
+function OpenPanel {
+  OnIcon; [T]::mouse_event(2,0,0,0,0); [T]::mouse_event(4,0,0,0,0); Start-Sleep -Milliseconds 800
+  OnIcon; [T]::mouse_event(8,0,0,0,0); Start-Sleep -Milliseconds 30; [T]::mouse_event(16,0,0,0,0)
+  for($i=0;$i -lt 40 -and [T]::Panel() -eq 0;$i++){Start-Sleep -Milliseconds 50}; Start-Sleep -Milliseconds 600; $script:w=[T]::Panel()
+}
 OpenPanel; Check 'tray panel opens' ($w -ne 0); Check 'tray panel is in front' ([T]::GetForegroundWindow() -eq $w); Shot 'panel-open'
 Click 300 29; Keys 17,18,0x83; Shot 'panel-recorded'; $v=Ini zoom_hotkey; Check 'new zoom hotkey from the tray panel' ($v -eq 'Ctrl+Alt+F20') $v
 Click 367 155; $v=Ini spotlight; Check 'switch in the tray panel' ($v -eq 'false') $v

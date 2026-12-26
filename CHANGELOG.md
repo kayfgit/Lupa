@@ -17,7 +17,7 @@
 
 ### Changes
 
-* rewritten in Rust; it no longer uses the .NET Framework. The program is bigger (about 9 MB instead of 0.1 MB)
+* rewritten in Rust; it no longer uses the .NET Framework. The program is bigger (about 10 MB instead of 0.1 MB)
 * the mouse can't be held up by the settings window anymore, since that now runs separately from zooming
 
 ## 1.1.0 (2026-12-25)

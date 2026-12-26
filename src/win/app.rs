@@ -25,8 +25,9 @@ use windows_sys::Win32::UI::WindowsAndMessaging::{
     CallNextHookEx, CreateWindowExW, DefWindowProcW, DestroyWindow, DispatchMessageW, GetCursorPos, GetMessageW,
     GetSystemMetrics, HHOOK, KillTimer, MB_ICONERROR, MSG, MSLLHOOKSTRUCT, MessageBoxW, PostMessageW, PostQuitMessage,
     RegisterClassW, RegisterWindowMessageW, SM_CXVIRTUALSCREEN, SM_CYVIRTUALSCREEN, SM_XVIRTUALSCREEN, SM_YVIRTUALSCREEN,
-    SetTimer, SetWindowsHookExW, TranslateMessage, UnhookWindowsHookEx, WH_MOUSE_LL, WM_CLOSE, WM_HOTKEY, WM_LBUTTONDBLCLK,
-    WM_MBUTTONDOWN, WM_MBUTTONUP, WM_MOUSEMOVE, WM_MOUSEWHEEL, WM_RBUTTONUP, WM_TIMER, WM_XBUTTONDOWN, WM_XBUTTONUP, WNDCLASSW,
+    SetForegroundWindow, SetTimer, SetWindowsHookExW, TranslateMessage, UnhookWindowsHookEx, WH_MOUSE_LL, WM_CLOSE, WM_HOTKEY,
+    WM_LBUTTONDBLCLK, WM_MBUTTONDOWN, WM_MBUTTONUP, WM_MOUSEMOVE, WM_MOUSEWHEEL, WM_RBUTTONUP, WM_TIMER, WM_XBUTTONDOWN,
+    WM_XBUTTONUP, WNDCLASSW,
 };
 use windows_sys::core::w;
 
@@ -583,6 +584,12 @@ fn with_app(action: impl FnOnce(&mut App)) -> bool {
     })
 }
 
+/// Windows only allows this right after a click on the icon, and by the time a new window is ready that
+/// has passed. Once Lupa is in front, its own windows can take over from each other.
+fn come_to_front() {
+    unsafe { SetForegroundWindow(window()) };
+}
+
 fn show_settings() {
     with_app(|app| ui::show(Kind::Settings, app.settings.clone(), app.hotkey_taken));
 }
@@ -620,8 +627,12 @@ unsafe extern "system" fn window_proc(window: HWND, message: u32, wparam: WPARAM
         }
         WM_APP_SHOW_SETTINGS => show_settings(),
         WM_TRAY => match lparam as u32 {
-            WM_LBUTTONDBLCLK | NIN_BALLOONUSERCLICK => show_settings(),
+            WM_LBUTTONDBLCLK | NIN_BALLOONUSERCLICK => {
+                come_to_front();
+                show_settings();
+            }
             WM_RBUTTONUP => {
+                come_to_front();
                 _ = with_app(|app| ui::show(Kind::Panel(app.tray.position()), app.settings.clone(), app.hotkey_taken))
             }
             _ => {}
