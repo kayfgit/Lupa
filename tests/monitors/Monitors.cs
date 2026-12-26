@@ -243,10 +243,38 @@ static class Monitors
         StopLupa(process);
     }
 
-    static void CheckSpotlight(string layout, bool zoomed)
+    // The dimming is made of several windows. If they overlap, leave a gap or aren't equally dark, some pixels
+    // are brighter or darker than the rest. Returns the difference, and where.
+    static int Unevenness(Bitmap image, Point cursor, double level, out string detail)
     {
+        var v = SystemInformation.VirtualScreen;
+        var data = image.LockBits(new Rectangle(0, 0, image.Width, image.Height), ImageLockMode.ReadOnly, PixelFormat.Format32bppRgb);
+        var pixels = new int[image.Width * image.Height];
+        Marshal.Copy(data.Scan0, pixels, 0, pixels.Length);
+        image.UnlockBits(data);
+        int least = 255, most = 0;
+        Point leastAt = Point.Empty, mostAt = Point.Empty;
+        foreach (var screen in Screen.AllScreens)
+            for (int y = screen.Bounds.Top; y < screen.Bounds.Bottom; y++)
+                for (int x = screen.Bounds.Left; x < screen.Bounds.Right; x++)
+                {
+                    long dx = x - cursor.X, dy = y - cursor.Y;
+                    if (dx * dx + dy * dy < 250 * 250) continue; // the circle and its soft edge
+                    var source = new Point((int)(cursor.X + dx / level), (int)(cursor.Y + dy / level));
+                    if (!Screen.AllScreens.Any(s => Rectangle.Inflate(s.Bounds, -2, -60).Contains(source))) continue;
+                    int brightness = pixels[(y - v.Y) * image.Width + x - v.X] >> 8 & 255;
+                    if (brightness < least) { least = brightness; leastAt = new Point(x, y); }
+                    if (brightness > most) { most = brightness; mostAt = new Point(x, y); }
+                }
+        detail = least + " at " + leastAt + ", " + most + " at " + mostAt;
+        return most - least;
+    }
+
+    static void CheckSpotlight(string layout, double level)
+    {
+        bool zoomed = level != 1;
         ShowPads(true);
-        var process = StartLupa("start_zoom = 2\nsmooth_zoom = true\n");
+        var process = StartLupa("start_zoom = " + level.ToString(System.Globalization.CultureInfo.InvariantCulture) + "\nsmooth_zoom = true\n");
         MoveMouse(new Point(300, 300));
         var watch = Stopwatch.StartNew();
         Press(zoomed ? ZoomKey : SpotlightKey);
@@ -261,14 +289,15 @@ static class Monitors
             {
                 MoveMouse(cursor);
                 var at = Cursor.Position;
-                int bright = 0, dark = 0;
+                int bright = 0, dark = 0, uneven;
+                string where;
                 using (var image = Capture())
                 {
                     if (n++ == 4) Save(image, layout + (zoomed ? "-spotlight-zoomed" : "-spotlight"));
+                    uneven = Unevenness(image, at, level, out where);
                     foreach (var other in Screen.AllScreens)
                         foreach (var spot in Spots(other.Bounds, 0.002, 0.2, 0.4, 0.6, 0.8, 0.9, 0.998))
                         {
-                            double level = zoomed ? 2 : 1;
                             var source = new Point((int)(at.X + (spot.X - at.X) / level), (int)(at.Y + (spot.Y - at.Y) / level));
                             if (!Screen.AllScreens.Any(s => Rectangle.Inflate(s.Bounds, -1, -60).Contains(source))) continue;
                             double distance = Math.Sqrt(Math.Pow(spot.X - at.X, 2) + Math.Pow(spot.Y - at.Y, 2));
@@ -277,6 +306,7 @@ static class Monitors
                             if (distance < 190 && brightness < 240) dark++;
                         }
                 }
+                Check("spotlight " + level + "x is even, cursor " + at.X + "," + at.Y, uneven <= 2, where);
                 Check("spotlight, cursor " + at.X + "," + at.Y, bright == 0 && dark == 0, bright + " spots not dimmed, " + dark + " wrongly dimmed");
                 // Small moves, watching whether the taskbars keep jumping in front and behind.
                 for (int i = 0; i < 12; i++)
@@ -291,6 +321,55 @@ static class Monitors
         }
         Check("taskbars stay put (" + bars.Count + ")", flips <= 1, flips + " changes");
         Press(zoomed ? ZoomKey : SpotlightKey);
+        StopLupa(process);
+    }
+
+    // The mouse waits for Lupa while Lupa watches it. Windows returns from an injected mouse move only once
+    // that's over, so the slowest one says how long the mouse was stuck.
+    static double LongestStall(Action action)
+    {
+        double longest = 0;
+        bool done = false;
+        var mover = new Thread(() =>
+        {
+            for (int step = 1; !Volatile.Read(ref done); step = -step)
+            {
+                var watch = Stopwatch.StartNew();
+                mouse_event(1, step, 0, 0, UIntPtr.Zero);
+                longest = Math.Max(longest, watch.Elapsed.TotalMilliseconds);
+                Thread.Sleep(1);
+            }
+        });
+        mover.Start();
+        action();
+        Volatile.Write(ref done, true);
+        mover.Join();
+        return longest;
+    }
+
+    // Other programs can hold up the mouse too, so it's the typical time that counts, not the worst.
+    static void CheckStalls(bool zoomed, bool smooth)
+    {
+        const double Most = 15;
+        var process = StartLupa("start_zoom = 2\nsmooth_zoom = " + (smooth ? "true" : "false") + "\n");
+        var b = Screen.PrimaryScreen.Bounds;
+        MoveMouse(new Point(b.X + b.Width / 2, b.Y + b.Height / 2));
+        byte key = zoomed ? ZoomKey : SpotlightKey;
+        List<double> on = new List<double>(), off = new List<double>();
+        for (int i = 0; i < 5; i++)
+        {
+            on.Add(LongestStall(() => Press(key)));
+            off.Add(LongestStall(() => Press(key)));
+        }
+        process.Refresh();
+        string name = (zoomed ? "zoom and spotlight" : "spotlight only") + (smooth ? ", smooth" : "");
+        foreach (var times in new[] { on, off })
+        {
+            var sorted = times.OrderBy(t => t).ToList();
+            string all = string.Join(" ", times.Select(t => t.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture)));
+            Check("mouse keeps moving: " + name + (times == on ? " on" : " off"), sorted[sorted.Count / 2] < Most, "ms: " + all);
+        }
+        Console.WriteLine("        most memory used: " + process.PeakPagedMemorySize64 / 1048576 + " MB");
         StopLupa(process);
     }
 
@@ -428,20 +507,27 @@ static class Monitors
             { "three", new[] { new Rectangle(0, 0, 1920, 1080), new Rectangle(-1024, 300, 1024, 768), new Rectangle(1920, -400, 1920, 1080) } },
         };
         // With "here" after the app's path, the monitors stay as they are, for trying it on a real PC.
-        // "controls" does too, and only checks the hotkeys, the wheel and so on.
+        // "controls" does too, and only checks the hotkeys, the wheel and so on; "stalls" only the mouse.
+        bool stalls = args.Length > 1 && args[1] == "stalls";
         bool controls = args.Length > 1 && args[1] == "controls";
         bool here = args.Length > 1 && args[1] == "here";
         if (here) layouts = new Dictionary<string, Rectangle[]> { { "here", null } };
-        if (controls) layouts.Clear();
-        if (!here) CheckControls();
+        if (controls || stalls) layouts.Clear();
+        if (stalls)
+            foreach (bool zoomed in new[] { true, false })
+                foreach (bool smooth in new[] { true, false }) CheckStalls(zoomed, smooth);
+        else if (!here) CheckControls();
         foreach (var layout in layouts)
         {
             Console.WriteLine(layout.Key);
             if (!here && !Arrange(devices, layout.Value)) { Check("arranging the monitors", false); continue; }
             CheckZoom(layout.Key, 2);
             CheckZoom(layout.Key, 3.5);
-            CheckSpotlight(layout.Key, true);
-            CheckSpotlight(layout.Key, false);
+            CheckSpotlight(layout.Key, 2);
+            CheckSpotlight(layout.Key, 3.3);
+            CheckSpotlight(layout.Key, 1);
+            foreach (bool zoomed in new[] { true, false })
+                foreach (bool smooth in new[] { true, false }) CheckStalls(zoomed, smooth);
         }
         Console.WriteLine(checks + " checks, " + failures + " failed");
         return failures > 0 ? 1 : 0;
