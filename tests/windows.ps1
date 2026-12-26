@@ -1,6 +1,6 @@
 # Uses the settings window and the tray panel the way a person would, and checks what ends up in the settings
 # file. Takes over the mouse and keyboard for about half a minute. Positions are for 100% display scaling.
-# "Start with Windows" is left alone, since that would change the PC it runs on.
+# "Start with Windows" is only tried on CI, since it changes the PC it runs on.
 #   tests\windows.ps1 folder\Lupa.exe      (writes folder\Lupa.ini and folder\*.png)
 param([Parameter(Mandatory)][string]$Path)
 $exe = (Resolve-Path $Path).Path; $folder = Split-Path $exe; $ini = Join-Path $folder 'Lupa.ini'
@@ -54,6 +54,11 @@ Click 819 332; $v=Ini smooth_zoom; Check 'switch' ($v -eq 'true') $v
 At 671 602; [T]::mouse_event(2,0,0,0,0); foreach($x in 680,700,720,760){At $x 602}; [T]::mouse_event(4,0,0,0,0); $v=Ini spotlight_darkness_percent; Check 'dragging a slider' ([double]$v -gt 85) $v
 Keys 0x25; $v2=Ini spotlight_darkness_percent; Check 'arrow key on a slider' ([double]$v2 -eq [double]$v-1) $v2
 Shot 'ui-changed'
+if($env:CI){
+  function Startup { (Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run').Lupa }
+  Click 387 405; $v=Startup; Check 'Start with Windows on' ($v -eq "`"$exe`" --startup") $v
+  Click 387 405; $v=Startup; Check 'Start with Windows off' ($null -eq $v) $v
+}
 Click 97 614; $v=Ini spotlight_darkness_percent; Check 'reset' ($v -eq '67' -and (Ini zoom_hotkey) -eq 'Alt+Q') $v
 $p.Refresh(); "  settings open: {0:N1} MB working set, {1:N1} MB commit" -f ($p.WorkingSet64/1MB),($p.PrivateMemorySize64/1MB)
 Keys 0x1B; Start-Sleep -Milliseconds 400; Check 'Esc closes settings' ([T]::Find('Lupa settings') -eq 0)
