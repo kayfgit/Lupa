@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Bug Fixes
+
+* the mouse no longer stalls when the spotlight turns on or off, which was worst with several or 4K monitors ([#2](https://github.com/kayfgit/Lupa/issues/2)); the spotlight also needs much less memory there
+
 ## 2.0.0 (2026-12-26)
 
 **TL;DR**
