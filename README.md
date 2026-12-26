@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/kayfgit/Lupa/raw/main/dist/LupaSetup-1.1.0.0.exe"><b>Download</b></a> ·
+  <a href="https://github.com/kayfgit/Lupa/raw/main/dist/LupaSetup-2.0.0.0.exe"><b>Download</b></a> ·
   <a href="#using-lupa">Using Lupa</a> ·
   <a href="#settings">Settings</a> ·
   <a href="CHANGELOG.md">Changelog</a>
@@ -32,7 +32,7 @@
 
 ## Install
 
-1. Download and run [LupaSetup-1.1.0.0.exe](https://github.com/kayfgit/Lupa/raw/main/dist/LupaSetup-1.1.0.0.exe). It installs for your account only, so it doesn't ask for administrator rights.
+1. Download and run [LupaSetup-2.0.0.0.exe](https://github.com/kayfgit/Lupa/raw/main/dist/LupaSetup-2.0.0.0.exe). It installs for your account only, so it doesn't ask for administrator rights.
 2. Windows may show "Windows protected your PC", because the installer isn't signed. Click **More info**, then **Run anyway**.
 
 To update, run the newer installer; your settings stay. To uninstall, use **Settings › Apps**.
