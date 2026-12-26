@@ -24,7 +24,7 @@ use windows_sys::Win32::System::Threading::GetCurrentThreadId;
 use windows_sys::Win32::UI::Accessibility::{HCF_HIGHCONTRASTON, HIGHCONTRASTW};
 use windows_sys::Win32::UI::HiDpi::{GetDpiForMonitor, MDT_EFFECTIVE_DPI};
 use windows_sys::Win32::UI::WindowsAndMessaging::{
-    CallNextHookEx, GetCursorPos, GetForegroundWindow, HC_ACTION, HHOOK, MOUSEHOOKSTRUCTEX, SPI_GETHIGHCONTRAST,
+    CallNextHookEx, GetCursorPos, GetForegroundWindow, HC_ACTION, HHOOK, IsWindowVisible, MOUSEHOOKSTRUCTEX, SPI_GETHIGHCONTRAST,
     SetForegroundWindow, SetWindowsHookExW, SystemParametersInfoW, UnhookWindowsHookEx, WH_KEYBOARD, WH_MOUSE, WM_MBUTTONDOWN,
     WM_MBUTTONUP, WM_XBUTTONDOWN, WM_XBUTTONUP,
 };
@@ -224,11 +224,30 @@ fn open(kind: Kind, settings: Settings, hotkey_taken: bool) {
         let hotkey = open.settings.borrow().zoom_hotkey.display_text();
         open.hint(&format!("{hotkey} is used by another app, so it doesn't zoom. Click it to choose a different one."), true);
     }
-    // The real window exists only after this event is done.
-    Timer::single_shot(Duration::ZERO, move || {
-        open.style_frame();
-        if let Some(window) = open.native() {
-            unsafe { SetForegroundWindow(window) };
+    bring_to_front(open, kind, 0);
+}
+
+/// The real window exists only some time after it's asked for, longer on a slow PC, so this keeps trying
+/// until it's in front. The panel depends on that: it closes when it stops being in front.
+fn bring_to_front(open: Rc<Open>, kind: Kind, tries: u32) {
+    const MOST_TRIES: u32 = 50;
+    Timer::single_shot(Duration::from_millis(if tries == 0 { 0 } else { 20 }), move || {
+        if !kind.current().is_some_and(|current| Rc::ptr_eq(&current, &open)) {
+            return; // Closed in the meantime.
+        }
+        // It may have been in front already, and then the user went elsewhere.
+        if tries > 0 && open.was_in_front.get() {
+            return;
+        }
+        let in_front = open.native().is_some_and(|window| {
+            open.style_frame();
+            unsafe {
+                SetForegroundWindow(window);
+                IsWindowVisible(window) != 0 && GetForegroundWindow() == window
+            }
+        });
+        if !in_front && tries < MOST_TRIES {
+            bring_to_front(open, kind, tries + 1);
         }
     });
 }

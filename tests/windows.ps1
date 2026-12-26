@@ -82,7 +82,7 @@ OpenPanel; Check 'tray panel opens' ($w -ne 0); Check 'tray panel is in front' (
 Click 300 29; Keys 17,18,0x83; Shot 'panel-recorded'; $v=Ini zoom_hotkey; Check 'new zoom hotkey from the tray panel' ($v -eq 'Ctrl+Alt+F20') $v
 Click 367 155; $v=Ini spotlight; Check 'switch in the tray panel' ($v -eq 'false') $v
 Click 110 328; Start-Sleep -Milliseconds 700; Check 'All settings opens settings and closes the panel' ([T]::Find('Lupa settings') -ne 0 -and [T]::Panel() -eq 0)
-foreach($round in 1..3){
+foreach($round in 1..5){
   OpenPanel; $opened=[T]::InFront(); $script:w=[T]::Find('Lupa settings'); Click 200 560; Start-Sleep -Milliseconds 400
   $closed=[T]::Panel() -eq 0; Check "clicking elsewhere closes the panel ($round)" $closed "in front: $opened, then $([T]::InFront())"
   if(-not $closed){ $s=[Windows.Forms.Screen]::PrimaryScreen.Bounds; $b=[Drawing.Bitmap]::new($s.Width,$s.Height); [Drawing.Graphics]::FromImage($b).CopyFromScreen($s.Location,[Drawing.Point]::Empty,$s.Size); $b.Save("$folder\panel-stayed-$round.png") }
