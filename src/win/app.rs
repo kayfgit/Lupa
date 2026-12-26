@@ -36,9 +36,9 @@ use lupa::settings::Settings;
 use lupa::shade::Rect;
 
 use super::spotlight::Spotlight;
-use super::tray::{self, Choice, Tray, WM_TRAY};
-use super::{startup, wide};
-use crate::ui;
+use super::tray::{Tray, WM_TRAY};
+use super::wide;
+use crate::ui::{self, Kind};
 
 /// The installer (installer\Lupa.iss) uses this to find a running copy, and so does a second copy.
 pub const WINDOW_TITLE: *const u16 = w!("LupaMessageWindow");
@@ -127,6 +127,11 @@ fn request_update() {
 pub fn send(command: Command) {
     COMMANDS.lock().unwrap_or_else(PoisonError::into_inner).push(command);
     post(WM_APP_COMMAND, 0, 0);
+}
+
+/// Closes Lupa, from any thread.
+pub fn exit() {
+    post(WM_CLOSE, 0, 0);
 }
 
 /// For the settings window, before it switches to a new hotkey.
@@ -579,7 +584,7 @@ fn with_app(action: impl FnOnce(&mut App)) -> bool {
 }
 
 fn show_settings() {
-    with_app(|app| ui::show(app.settings.clone(), app.hotkey_taken));
+    with_app(|app| ui::show(Kind::Settings, app.settings.clone(), app.hotkey_taken));
 }
 
 unsafe extern "system" fn window_proc(window: HWND, message: u32, wparam: WPARAM, lparam: LPARAM) -> LRESULT {
@@ -616,13 +621,9 @@ unsafe extern "system" fn window_proc(window: HWND, message: u32, wparam: WPARAM
         WM_APP_SHOW_SETTINGS => show_settings(),
         WM_TRAY => match lparam as u32 {
             WM_LBUTTONDBLCLK | NIN_BALLOONUSERCLICK => show_settings(),
-            // The app isn't borrowed while the menu is open, so hotkeys keep working.
-            WM_RBUTTONUP => match tray::show_menu(window, startup::is_on()) {
-                Some(Choice::Settings) => show_settings(),
-                Some(Choice::StartWithWindows) => startup::set(!startup::is_on()),
-                Some(Choice::Exit) => unsafe { PostQuitMessage(0) },
-                None => {}
-            },
+            WM_RBUTTONUP => {
+                _ = with_app(|app| ui::show(Kind::Panel(app.tray.position()), app.settings.clone(), app.hotkey_taken))
+            }
             _ => {}
         },
         // Sent by the installer and uninstaller; exit through the normal path so zoom is undone.

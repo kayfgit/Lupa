@@ -1,21 +1,17 @@
-//! Lupa's icon next to the clock, with its messages and menu.
+//! Lupa's icon next to the clock, with its messages.
 
 use std::mem::{size_of, zeroed};
-use std::ptr::{null, null_mut};
+use std::ptr::null;
 
-use windows_sys::Win32::Foundation::{HWND, POINT};
+use windows_sys::Win32::Foundation::{HWND, POINT, RECT};
 use windows_sys::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows_sys::Win32::UI::Shell::{
     NIF_ICON, NIF_INFO, NIF_MESSAGE, NIF_TIP, NIIF_NONE, NIIF_WARNING, NIM_ADD, NIM_DELETE, NIM_MODIFY, NOTIFYICONDATAW,
-    Shell_NotifyIconW,
+    NOTIFYICONIDENTIFIER, Shell_NotifyIconGetRect, Shell_NotifyIconW,
 };
 use windows_sys::Win32::UI::WindowsAndMessaging::{
-    AppendMenuW, CreatePopupMenu, DestroyIcon, DestroyMenu, GetCursorPos, GetSystemMetrics, HICON, IMAGE_ICON, LoadImageW,
-    MF_CHECKED, MF_SEPARATOR, MF_STRING, SM_CXSMICON, SM_CYSMICON, SetForegroundWindow, SetMenuDefaultItem, TPM_RETURNCMD,
-    TPM_RIGHTBUTTON, TrackPopupMenu,
+    DestroyIcon, GetCursorPos, GetSystemMetrics, HICON, IMAGE_ICON, LoadImageW, SM_CXSMICON, SM_CYSMICON,
 };
-
-use super::wide;
 
 /// Sent to the owner window; lParam says what happened.
 pub const WM_TRAY: u32 = 0x8004;
@@ -26,13 +22,6 @@ pub struct Tray {
     owner: HWND,
     icon: HICON,
     tip: String,
-}
-
-#[derive(Clone, Copy, PartialEq, Eq)]
-pub enum Choice {
-    Settings = 1,
-    StartWithWindows,
-    Exit,
 }
 
 fn copy(text: &str, field: &mut [u16]) {
@@ -67,6 +56,23 @@ impl Tray {
         unsafe { Shell_NotifyIconW(NIM_ADD, &data) };
     }
 
+    /// The middle of the icon on screen, for opening something next to it.
+    pub fn position(&self) -> (i32, i32) {
+        let id = NOTIFYICONIDENTIFIER {
+            cbSize: size_of::<NOTIFYICONIDENTIFIER>() as u32,
+            hWnd: self.owner,
+            uID: 1,
+            ..unsafe { zeroed() }
+        };
+        let mut rect = RECT { left: 0, top: 0, right: 0, bottom: 0 };
+        if unsafe { Shell_NotifyIconGetRect(&id, &mut rect) } == 0 {
+            return (i32::midpoint(rect.left, rect.right), i32::midpoint(rect.top, rect.bottom));
+        }
+        let mut cursor = POINT { x: 0, y: 0 };
+        unsafe { GetCursorPos(&mut cursor) };
+        (cursor.x, cursor.y)
+    }
+
     pub fn set_tip(&mut self, tip: String) {
         if tip == self.tip {
             return;
@@ -95,29 +101,4 @@ impl Drop for Tray {
             DestroyIcon(self.icon);
         }
     }
-}
-
-/// Shows the menu at the cursor and waits for a choice. Other messages keep being handled meanwhile.
-pub fn show_menu(owner: HWND, starts_with_windows: bool) -> Option<Choice> {
-    let add = |menu, choice: Choice, text: &str, checked: bool| unsafe {
-        let flags = MF_STRING | if checked { MF_CHECKED } else { 0 };
-        AppendMenuW(menu, flags, choice as usize, wide(text).as_ptr());
-    };
-    let chosen = unsafe {
-        let menu = CreatePopupMenu();
-        add(menu, Choice::Settings, "Settings...", false);
-        add(menu, Choice::StartWithWindows, "Start with Windows", starts_with_windows);
-        AppendMenuW(menu, MF_SEPARATOR, 0, null());
-        add(menu, Choice::Exit, "Exit", false);
-        SetMenuDefaultItem(menu, Choice::Settings as u32, 0);
-
-        let mut at = POINT { x: 0, y: 0 };
-        GetCursorPos(&mut at);
-        // Without this the menu wouldn't close when clicking somewhere else.
-        SetForegroundWindow(owner);
-        let chosen = TrackPopupMenu(menu, TPM_RETURNCMD | TPM_RIGHTBUTTON, at.x, at.y, 0, owner, null_mut());
-        DestroyMenu(menu);
-        chosen
-    };
-    [Choice::Settings, Choice::StartWithWindows, Choice::Exit].into_iter().find(|choice| *choice as i32 == chosen)
 }

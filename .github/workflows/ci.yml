@@ -17,39 +17,35 @@ jobs:
   test:
     # Lupa uses Windows APIs, so it only builds on Windows.
     runs-on: windows-latest
-    timeout-minutes: 15
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v5
 
-      - uses: actions/setup-dotnet@v5
-        with:
-          dotnet-version: 10.0.x
-
-      - name: Restore
-        run: dotnet restore tests
+      - uses: Swatinem/rust-cache@v2
 
       - name: Format
-        run: dotnet format whitespace tests --no-restore --verify-no-changes
+        run: cargo fmt --check
 
-      # The analyzers run as part of the build, and any warning fails it.
       - name: Lint and type check
-        run: dotnet build tests --no-restore
+        run: cargo clippy --all-targets --locked -- -D warnings
 
       - name: Test
-        run: dotnet test tests --no-build
+        run: cargo test --locked
 
   installer:
     runs-on: windows-latest
-    timeout-minutes: 15
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v5
+
+      - uses: Swatinem/rust-cache@v2
 
       - name: Inno Setup
         shell: pwsh
         run: |
           if (-not (Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")) { choco install innosetup --yes --no-progress }
 
-      # Builds with the compiler that comes with Windows, the same way releases are made.
+      # The same way releases are made.
       - name: Build the app and installer
         shell: cmd
         run: package.cmd

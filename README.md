@@ -46,10 +46,18 @@ Lupa needs Windows 10 (version 1703 or later) or Windows 11.
 | Zoom in or back out | Press **Alt+Q** |
 | Change how far you're zoomed in | Scroll |
 | Look around | Move the mouse; the view follows |
-| Open the settings | Double-click Lupa's icon next to the clock, or open Lupa again |
-| Close Lupa | Right-click its icon, then **Exit** |
+| Change the hotkey and other common options | Right-click Lupa's icon next to the clock |
+| Open all settings | Double-click the icon, or open Lupa again |
+| Close Lupa | Right-click the icon, then **Exit Lupa** |
 
 If another app already uses Alt+Q, Lupa tells you and lets you choose a different hotkey.
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/panel-dark.png">
+    <img src="docs/panel-light.png" width="400" alt="The panel that opens from the tray icon: zoom hotkey, starting zoom and a few switches">
+  </picture>
+</p>
 
 ## Settings
 
@@ -79,7 +87,7 @@ Changes apply right away, even while you're zoomed in.
 
 | Setting | Default |  |
 |---|---|---|
-| Dim the screen around the cursor | On | Whether zooming in also turns on the spotlight |
+| Dim around the cursor | On | Whether zooming in also turns on the spotlight |
 | Circle radius | 200 px | |
 | Soft edge | 40 px | 0 makes the circle sharp |
 | Darkness | 67% | 100% is solid black |
@@ -92,24 +100,25 @@ The settings are stored in `%APPDATA%\Lupa\Lupa.ini`. To carry Lupa on a USB sti
 
 ## Building from source
 
-`build.cmd` builds `Lupa.exe` with the C# compiler that comes with Windows, so there's nothing to install. `package.cmd` also builds the installer into `dist\`, and needs [Inno Setup 6](https://jrsoftware.org/isdl.php).
+Lupa is written in [Rust](https://rustup.rs) and needs the Microsoft C++ build tools, which Rust's installer offers to set up. `cargo run` builds and starts it. `package.cmd` builds the installer into `dist\`, and needs [Inno Setup 6](https://jrsoftware.org/isdl.php).
 
-The checks need the [.NET 10 SDK](https://dotnet.microsoft.com/download). CI runs them on every pull request. It also installs, runs and uninstalls Lupa, and tries it on virtual monitors in several layouts:
+CI runs these on every pull request. It also installs, runs and uninstalls Lupa, tries it on virtual monitors in several layouts, and clicks through its windows:
 
 ```powershell
-dotnet format whitespace tests   # formatter
-dotnet test tests                # linter and tests
+cargo fmt --check                          # formatter
+cargo clippy --all-targets -- -D warnings  # linter
+cargo test                                 # tests
 ```
 
 | File | What's in it |
 |---|---|
-| `Zoom.cs` | The app itself: hotkeys, mouse, zooming, tray icon |
-| `Spotlight.cs` | The dimmed area around the cursor |
-| `Motion.cs` | Smooth movement between zoom levels |
-| `Hotkey.cs`, `Settings.cs` | Hotkeys and settings, and how they're stored |
-| `SettingsWindow.cs`, `Controls.cs` | The settings window |
+| `src\win\app.rs` | The app itself: hotkeys, mouse, zooming |
+| `src\win\spotlight.rs`, `src\shade.rs` | The dimmed area around the cursor, and how it's drawn |
+| `src\motion.rs` | Smooth movement between zoom levels |
+| `src\hotkey.rs`, `src\settings.rs` | Hotkeys and settings, and how they're stored |
+| `src\ui.rs`, `ui\` | The settings window and the tray panel, made with [Slint](https://slint.dev) |
 
-`docs\make-icon.py` draws the icon and `docs\screenshots.ps1` the pictures above.
+`docs\make-icon.py` draws the icon, and `cargo test -- --ignored pictures` the pictures above.
 
 ## License
 
@@ -119,3 +128,6 @@ Lupa is free software: you can redistribute it and/or modify it under the
 terms of the GNU General Public License as published by the Free Software
 Foundation, either version 3 of the License, or (at your option) any later
 version. See [LICENSE](LICENSE).
+
+Slint, which draws the windows, is used under version 3 only, so that's the version that applies to
+the finished program.

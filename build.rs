@@ -1,5 +1,5 @@
 fn main() {
-    slint_build::compile("ui/settings.slint").expect("ui/settings.slint should compile");
+    slint_build::compile("ui/lupa.slint").expect("ui/lupa.slint should compile");
 
     if std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("windows") {
         // The icon (resource 1, which the tray uses too) and the version, which the installer reads.

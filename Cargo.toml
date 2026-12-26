@@ -1,14 +1,23 @@
 [package]
 name = "lupa"
-version = "2.0.0-dev"
+version = "2.0.0"
 edition = "2024"
-license = "GPL-3.0-only"
+license = "GPL-3.0-or-later"
 description = "Zoom in around your cursor with a hotkey"
 publish = false
 
 [dependencies]
 # Drawn by the processor: sharp, and with a fraction of the memory a graphics card renderer needs.
-slint = { version = "1.19.1", default-features = false, features = ["std", "compat-1-2", "backend-winit", "renderer-software", "accessibility", "raw-window-handle-06"] }
+# Only 1.19, because of the feature with "unstable" in its name: it keeps the tray panel out of the taskbar.
+slint = { version = "~1.19.1", default-features = false, features = [
+    "std",
+    "compat-1-2",
+    "backend-winit",
+    "renderer-software",
+    "accessibility",
+    "raw-window-handle-06",
+    "unstable-winit-030",
+] }
 
 [build-dependencies]
 slint-build = "1.19.1"
@@ -16,8 +25,7 @@ winresource = "0.1.34"
 
 [profile.release]
 opt-level = "s"
-lto = true
-codegen-units = 1
+lto = "thin"
 panic = "abort"
 strip = true
 
@@ -38,6 +46,9 @@ windows-sys = { version = "0.101", features = [
     "Win32_UI_Shell",
     "Win32_UI_WindowsAndMessaging",
 ] }
+
+[dev-dependencies]
+png = "0.18"
 
 [lints.clippy]
 all = { level = "warn", priority = -1 }

@@ -1,10 +1,25 @@
 # Changelog
 
-## Unreleased
+## Unreleased (2.0.0)
+
+**TL;DR**
+
+- Lupa has a new look: pure black, with crisper text and a new icon. If Windows is set to light apps, it's light.
+- Right-clicking the tray icon now opens a small panel where you can change the hotkey and other common options.
+- Lupa was rewritten from the ground up in Rust. It works the same, and your settings are kept.
 
 ### Features
 
+* a new settings window in pure black, or light if that's what Windows is set to
+* a panel with the most used options, including the zoom hotkey, opens when you right-click the tray icon; it replaces the menu
+* a new black icon
+
 * a setting to hide the mouse cursor while zoomed in; it stays visible unless you turn it off
+
+### Changes
+
+* rewritten in Rust; it no longer uses the .NET Framework. The program is bigger (about 9 MB instead of 0.1 MB)
+* the mouse can't be held up by the settings window anymore, since that now runs separately from zooming
 
 ## 1.1.0 (2026-12-25)
 

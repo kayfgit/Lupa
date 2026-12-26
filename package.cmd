@@ -1,7 +1,7 @@
 @echo off
-rem Builds Lupa.exe, then the installer into dist\ (requires Inno Setup 6).
+rem Builds Lupa, then the installer into dist\ (requires Rust and Inno Setup 6).
 setlocal
-call "%~dp0build.cmd" || exit /b 1
+cargo build --release --locked --manifest-path "%~dp0Cargo.toml" || exit /b 1
 
 set "ISCC=%LOCALAPPDATA%\Programs\Inno Setup 6\ISCC.exe"
 if not exist "%ISCC%" set "ISCC=%ProgramFiles(x86)%\Inno Setup 6\ISCC.exe"

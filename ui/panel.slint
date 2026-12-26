@@ -1,0 +1,51 @@
+import { Theme } from "theme.slint";
+import { State } from "state.slint";
+import { HotkeyField } from "hotkey-field.slint";
+import { Row, Toggle, ValueSlider, FieldButton, Choice } from "controls.slint";
+
+// Opens from the tray icon, with the options people change most.
+export component TrayPanel inherits Window {
+    out property <length> content-width: content.preferred-width;
+    out property <length> content-height: content.preferred-height;
+    property <bool> dark: Theme.dark;
+    changed dark => { State.theme-changed(); }
+
+    // ui.rs recognizes the window by this title.
+    title: "Lupa";
+    icon: @image-url("../docs/icon.svg");
+    no-frame: true;
+    always-on-top: true;
+    background: Theme.back;
+    default-font-family: Theme.font;
+    default-font-size: 14px;
+    width: content-width;
+    height: content-height;
+    forward-focus: keys;
+
+    keys := FocusScope {
+        focus-on-tab-navigation: false;
+        key-pressed(event) => {
+            if (event.text == Key.Escape) { State.dismiss(); return accept; }
+            reject
+        }
+        content := VerticalLayout {
+            width: self.preferred-width;
+            height: self.preferred-height;
+            padding: 16px;
+            padding-top: 8px;
+            Row { width: 372px; first: true; text: "Zoom hotkey"; HotkeyField { label: "Zoom"; index: 0; } }
+            Row { text: "How it works"; Choice { width: 176px; label: "How the zoom hotkey works"; options: ["Press", "Hold"]; chosen: State.prefs.hold-to-zoom ? 1 : 0; choose(i) => { State.prefs.hold-to-zoom = i == 1; State.edited(); State.mode-changed(); } } }
+            Row { text: "Starting zoom"; ValueSlider { label: "Starting zoom"; minimum: 1; maximum: 20; step: 0.25; multiplying: true; value: State.prefs.start-zoom; text: State.zoom-text(self.value); moved(v) => { State.prefs.start-zoom = v; State.edited(); } } }
+            Row { text: "Dim around the cursor"; Toggle { label: "Dim the screen around the cursor"; checked: State.prefs.spotlight; toggled(v) => { State.prefs.spotlight = v; State.edited(); } } }
+            Row { text: "Show the mouse cursor"; Toggle { label: "Show the mouse cursor"; checked: State.prefs.show-cursor; toggled(v) => { State.prefs.show-cursor = v; State.edited(); } } }
+            Row { text: "Start with Windows"; Toggle { label: "Start with Windows"; checked: State.start-with-windows; toggled(v) => { State.start-with-windows = v; State.startup-changed(v); } } }
+            Rectangle { height: 1px; background: Theme.divider; }
+            Text { text: State.hint; color: State.hint-is-problem ? Theme.danger : Theme.muted; font-size: 13px; wrap: word-wrap; width: 372px; height: 52px; vertical-alignment: center; }
+            HorizontalLayout {
+                spacing: 8px;
+                FieldButton { text: "All settings"; horizontal-stretch: 1; clicked => { State.open-settings(); } }
+                FieldButton { text: "Exit Lupa"; horizontal-stretch: 1; clicked => { State.exit(); } }
+            }
+        }
+    }
+}

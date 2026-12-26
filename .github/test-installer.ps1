@@ -7,7 +7,7 @@ function Assert($condition, $message) {
     Write-Host "ok: $message"
 }
 
-$version = (Get-Item Lupa.exe).VersionInfo.FileVersion
+$version = (Get-Item target\release\lupa.exe).VersionInfo.FileVersion
 $folder = Join-Path $env:LOCALAPPDATA 'Programs\Lupa'
 $settings = Join-Path $env:APPDATA 'Lupa'
 $runKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'

@@ -2,8 +2,9 @@
 
 #define AppName "Lupa"
 #define AppExe "Lupa.exe"
-; The version comes from the AssemblyFileVersion in Zoom.cs.
-#define AppVersion GetVersionNumbersString(AddBackslash(SourcePath) + "..\" + AppExe)
+; Built by package.cmd. The version comes from Cargo.toml.
+#define BuiltExe AddBackslash(SourcePath) + "..\target\release\lupa.exe"
+#define AppVersion GetVersionNumbersString(BuiltExe)
 
 [Setup]
 AppId={{5DC86003-5741-4CE2-A25E-5DED0357E5D9}
@@ -32,7 +33,7 @@ Name: "startup"; Description: "Start {#AppName} when I sign in to Windows"
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
 
 [Files]
-Source: "..\{#AppExe}"; DestDir: "{app}"; Flags: ignoreversion
+Source: "{#BuiltExe}"; DestDir: "{app}"; DestName: "{#AppExe}"; Flags: ignoreversion
 
 [Icons]
 Name: "{autoprograms}\{#AppName}"; Filename: "{app}\{#AppExe}"
@@ -53,7 +54,7 @@ Filename: "{app}\{#AppExe}"; Description: "{cm:LaunchProgram,{#AppName}}"; Flags
 [Code]
 const
   WM_CLOSE = $0010;
-  // Must match MutexName and MessageWindowTitle in Zoom.cs.
+  // Must match the names in src\main.rs and src\win\app.rs.
   AppMutexName = 'Lupa-SingleInstance';
   AppWindowTitle = 'LupaMessageWindow';
   StillRunningMessage = 'Lupa is still running. Exit it from its tray icon, then try again.';
