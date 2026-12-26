@@ -13,7 +13,6 @@
 * a new settings window in pure black, or light if that's what Windows is set to
 * a panel with the most used options, including the zoom hotkey, opens when you right-click the tray icon; it replaces the menu
 * a new black icon
-
 * a setting to hide the mouse cursor while zoomed in; it stays visible unless you turn it off
 
 ### Changes

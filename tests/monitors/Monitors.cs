@@ -50,6 +50,8 @@ static class Monitors
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern IntPtr FindWindow(string className, string title);
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern IntPtr FindWindowEx(IntPtr parent, IntPtr after, string className, string title);
     [DllImport("user32.dll")] static extern bool PostMessage(IntPtr hwnd, int msg, IntPtr w, IntPtr l);
+    [DllImport("user32.dll")] static extern bool RegisterHotKey(IntPtr hwnd, int id, int modifiers, int key);
+    [DllImport("user32.dll")] static extern bool UnregisterHotKey(IntPtr hwnd, int id);
     [DllImport("user32.dll")] static extern int GetWindowLong(IntPtr hwnd, int index);
     [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr hwnd, out Rectangle ltrb);
 
@@ -166,10 +168,10 @@ static class Monitors
 
     const byte ZoomKey = 0x86, SpotlightKey = 0x85; // F23, F22
 
-    static Process StartLupa(string options)
+    static Process StartLupa(string options, string arguments = "--startup")
     {
         File.WriteAllText(Path.Combine(folder, "Lupa.ini"), "zoom_hotkey = Ctrl+Alt+F23\nspotlight_hotkey = Ctrl+Alt+F22\nsmooth_zoom = false\n" + options);
-        var process = Process.Start(new ProcessStartInfo(lupa, "--startup") { UseShellExecute = false });
+        var process = Process.Start(new ProcessStartInfo(lupa, arguments) { UseShellExecute = false });
         Pump(3500);
         return process;
     }
@@ -292,6 +294,113 @@ static class Monitors
         StopLupa(process);
     }
 
+    // How far the primary monitor is zoomed in, from how far apart two spots on it are.
+    static double Level()
+    {
+        var r = Screen.PrimaryScreen.Bounds;
+        Point a = new Point(r.X + r.Width / 10, r.Y + r.Height / 2), b = new Point(r.X + r.Width * 9 / 10, a.Y);
+        var v = SystemInformation.VirtualScreen;
+        using (var image = Capture())
+        {
+            var shown = PositionOf(image.GetPixel(b.X - v.X, b.Y - v.Y)).X - PositionOf(image.GetPixel(a.X - v.X, a.Y - v.Y)).X;
+            return shown <= 0 ? 0 : (double)(b.X - a.X) / shown;
+        }
+    }
+
+    static void CheckLevel(string name, double expected)
+    {
+        double level = Level();
+        Check(name, Math.Abs(level / expected - 1) < 0.04, "zoom is " + level.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture) + ", expected " + expected.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture));
+    }
+
+    static void Tap(byte key)
+    {
+        keybd_event(key, 0, 0, UIntPtr.Zero);
+        Pump(30);
+        keybd_event(key, 0, 2, UIntPtr.Zero);
+        Pump(300);
+    }
+
+    static void Hold(bool down, params byte[] keys)
+    {
+        foreach (byte k in down ? keys : keys.Reverse()) keybd_event(k, 0, down ? 0u : 2u, UIntPtr.Zero);
+        Pump(400);
+    }
+
+    static void Wheel(int notches)
+    {
+        mouse_event(0x800, 0, 0, 120 * notches, UIntPtr.Zero);
+        Pump(300);
+    }
+
+    static void SideButton(bool down)
+    {
+        mouse_event(down ? 0x80u : 0x100u, 0, 0, 2, UIntPtr.Zero);
+        Pump(400);
+    }
+
+    // Everything that changes the zoom, on whatever monitors there are.
+    static void CheckControls()
+    {
+        const byte PageUp = 0x21, PageDown = 0x22, Ctrl = 17, Alt = 18;
+        ShowPads(false);
+        var b = Screen.PrimaryScreen.Bounds;
+        MoveMouse(new Point(b.X + b.Width / 2, b.Y + b.Height / 2));
+
+        var process = StartLupa("spotlight = false\nzoom_in_hotkey = PageUp\nzoom_out_hotkey = PageDown\nremember_zoom = true\n");
+        Tap(PageUp);
+        CheckLevel("zoom in does nothing before zooming", 1);
+        Press(ZoomKey);
+        CheckLevel("pressing the hotkey zooms", 2);
+        Wheel(1);
+        CheckLevel("wheel up", 2.5);
+        Wheel(-2);
+        CheckLevel("wheel down", 1.6);
+        Tap(PageUp);
+        CheckLevel("zoom in hotkey", 2);
+        Tap(PageUp);
+        Tap(PageUp);
+        Tap(PageDown);
+        CheckLevel("zoom out hotkey", 2.5);
+        Press(ZoomKey);
+        CheckLevel("pressing it again stops", 1);
+        Press(ZoomKey);
+        CheckLevel("the last zoom is remembered", 2.5);
+        StopLupa(process);
+        CheckLevel("closing while zoomed undoes it", 1);
+
+        process = StartLupa("spotlight = false\nhold_to_zoom = true\nsmooth_zoom = true\nzoom_in_hotkey = PageUp\n");
+        Hold(true, Ctrl, Alt, ZoomKey);
+        CheckLevel("holding the hotkey zooms, smoothly", 2);
+        Tap(PageUp);
+        Pump(300);
+        CheckLevel("zoom in hotkey while holding", 2.5);
+        Hold(false, Ctrl, Alt, ZoomKey);
+        Pump(300);
+        CheckLevel("letting go stops", 1);
+        StopLupa(process);
+
+        process = StartLupa("spotlight = false\nzoom_hotkey = Mouse5\nhold_to_zoom = true\nscroll_to_zoom = false\n");
+        SideButton(true);
+        CheckLevel("holding a mouse button zooms", 2);
+        Wheel(1);
+        CheckLevel("the wheel is left alone if it's turned off", 2);
+        SideButton(false);
+        CheckLevel("letting go of it stops", 1);
+        StopLupa(process);
+
+        // With the hotkey taken by another program (this one), settings open so that it can be changed.
+        bool ours = RegisterHotKey(IntPtr.Zero, 1, 3, ZoomKey);
+        process = StartLupa("spotlight = false\n", "");
+        Check("settings open if the hotkey is taken", ours && FindWindow(null, "Lupa settings") != IntPtr.Zero);
+        PostMessage(FindWindow(null, "Lupa settings"), 0x10, IntPtr.Zero, IntPtr.Zero);
+        UnregisterHotKey(IntPtr.Zero, 1);
+        Pump(5500);
+        Press(ZoomKey);
+        CheckLevel("the hotkey works once it's free", 2);
+        StopLupa(process);
+    }
+
     static List<IntPtr> Taskbars()
     {
         var bars = new List<IntPtr>();
@@ -319,8 +428,12 @@ static class Monitors
             { "three", new[] { new Rectangle(0, 0, 1920, 1080), new Rectangle(-1024, 300, 1024, 768), new Rectangle(1920, -400, 1920, 1080) } },
         };
         // With "here" after the app's path, the monitors stay as they are, for trying it on a real PC.
+        // "controls" does too, and only checks the hotkeys, the wheel and so on.
+        bool controls = args.Length > 1 && args[1] == "controls";
         bool here = args.Length > 1 && args[1] == "here";
         if (here) layouts = new Dictionary<string, Rectangle[]> { { "here", null } };
+        if (controls) layouts.Clear();
+        if (!here) CheckControls();
         foreach (var layout in layouts)
         {
             Console.WriteLine(layout.Key);

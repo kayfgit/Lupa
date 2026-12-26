@@ -209,6 +209,8 @@ fn open(kind: Kind, settings: Settings, hotkey_taken: bool) {
     let open = match kind.current() {
         Some(open) => {
             open.settings.replace(settings);
+            // Clicking the tray icon took the panel out of front; that's no reason to close it now.
+            open.was_in_front.set(false);
             open
         }
         None => match create(kind, settings) {
