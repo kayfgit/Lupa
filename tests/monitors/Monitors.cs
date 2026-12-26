@@ -318,10 +318,13 @@ static class Monitors
             { "left-offset", new[] { new Rectangle(0, 0, 1024, 768), new Rectangle(-1920, -200, 1920, 1080) } },
             { "three", new[] { new Rectangle(0, 0, 1920, 1080), new Rectangle(-1024, 300, 1024, 768), new Rectangle(1920, -400, 1920, 1080) } },
         };
+        // With "here" after the app's path, the monitors stay as they are, for trying it on a real PC.
+        bool here = args.Length > 1 && args[1] == "here";
+        if (here) layouts = new Dictionary<string, Rectangle[]> { { "here", null } };
         foreach (var layout in layouts)
         {
             Console.WriteLine(layout.Key);
-            if (!Arrange(devices, layout.Value)) { Check("arranging the monitors", false); continue; }
+            if (!here && !Arrange(devices, layout.Value)) { Check("arranging the monitors", false); continue; }
             CheckZoom(layout.Key, 2);
             CheckZoom(layout.Key, 3.5);
             CheckSpotlight(layout.Key, true);

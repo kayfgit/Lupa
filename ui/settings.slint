@@ -1,0 +1,121 @@
+import { Theme } from "theme.slint";
+import { ScrollView } from "std-widgets.slint";
+import { Card, Row, Toggle, ValueSlider, FieldButton, HotkeyButton, Choice } from "controls.slint";
+export { Theme }
+
+export struct Prefs {
+    hold-to-zoom: bool,
+    start-zoom: float,
+    remember-zoom: bool,
+    min-zoom: float,
+    max-zoom: float,
+    scroll-to-zoom: bool,
+    scroll-step: float,
+    smooth-zoom: bool,
+    show-cursor: bool,
+    spotlight: bool,
+    spotlight-radius: float,
+    spotlight-edge: float,
+    spotlight-darkness: float,
+}
+
+export struct HotkeyText { text: string, is-set: bool }
+
+export component SettingsWindow inherits Window {
+    in-out property <Prefs> prefs;
+    in-out property <bool> start-with-windows;
+    // In the order of the rows: zoom, zoom in, zoom out, spotlight.
+    in property <[HotkeyText]> hotkeys;
+    // Which of them is waiting for new keys, or -1, and whether they've been pressed yet.
+    in property <int> recording: -1;
+    in property <bool> waiting;
+    in property <string> hint;
+    in property <bool> hint-is-problem;
+    // The most room the window may take.
+    in property <length> available-width: 10000px;
+    in property <length> available-height: 10000px;
+    out property <length> content-width: content.preferred-width;
+    out property <length> content-height: content.preferred-height;
+    out property <bool> dark: Theme.dark;
+
+    callback edited;
+    callback mode-changed;
+    callback startup-changed(bool);
+    callback reset;
+    callback record(int);
+    callback cancel-recording;
+    callback dismiss;
+    callback theme-changed;
+    changed dark => { root.theme-changed(); }
+
+    pure function zoom-text(v: float) -> string { Math.round(v * 100) / 100 + "x" }
+
+    title: "Lupa settings";
+    icon: @image-url("../docs/icon.svg");
+    background: Theme.back;
+    default-font-family: Theme.font;
+    default-font-size: 14px;
+    width: Math.min(root.content-width, root.available-width);
+    height: Math.min(root.content-height, root.available-height);
+    forward-focus: keys;
+
+    keys := FocusScope {
+        focus-on-tab-navigation: false;
+        key-pressed(event) => {
+            if (event.text == Key.Escape) { root.dismiss(); return accept; }
+            reject
+        }
+        ScrollView {
+            content-width: root.content-width;
+            content-height: root.content-height;
+            content := HorizontalLayout {
+                width: self.preferred-width;
+                height: self.preferred-height;
+                padding: 24px;
+                spacing: 24px;
+                VerticalLayout {
+                    width: 400px;
+                    spacing: 20px;
+                    Card {
+                        title: "Hotkeys";
+                        Row { first: true; text: "Zoom"; HotkeyButton { label: "Zoom"; hotkey: root.hotkeys[0].text; is-set: root.hotkeys[0].is-set; recording: root.recording == 0; waiting: self.recording && root.waiting; record => { root.record(0); } cancel => { root.cancel-recording(); } } }
+                        Row { text: "How it works"; Choice { width: 176px; label: "How the zoom hotkey works"; options: ["Press", "Hold"]; chosen: root.prefs.hold-to-zoom ? 1 : 0; choose(i) => { root.prefs.hold-to-zoom = i == 1; root.edited(); root.mode-changed(); } } }
+                        Row { text: "Zoom in"; HotkeyButton { label: "Zoom in"; hotkey: root.hotkeys[1].text; is-set: root.hotkeys[1].is-set; recording: root.recording == 1; waiting: self.recording && root.waiting; record => { root.record(1); } cancel => { root.cancel-recording(); } } }
+                        Row { text: "Zoom out"; HotkeyButton { label: "Zoom out"; hotkey: root.hotkeys[2].text; is-set: root.hotkeys[2].is-set; recording: root.recording == 2; waiting: self.recording && root.waiting; record => { root.record(2); } cancel => { root.cancel-recording(); } } }
+                        Row { text: "Spotlight on or off"; HotkeyButton { label: "Spotlight on or off"; hotkey: root.hotkeys[3].text; is-set: root.hotkeys[3].is-set; recording: root.recording == 3; waiting: self.recording && root.waiting; record => { root.record(3); } cancel => { root.cancel-recording(); } } }
+                    }
+                    Text { text: root.hint; color: root.hint-is-problem ? Theme.danger : Theme.muted; font-size: 13px; wrap: word-wrap; height: 36px; accessible-label: root.hint; }
+                    Card {
+                        title: "Lupa";
+                        Row { first: true; text: "Start with Windows"; Toggle { label: "Start with Windows"; checked: root.start-with-windows; toggled(v) => { root.start-with-windows = v; root.startup-changed(v); } } }
+                    }
+                    Rectangle { vertical-stretch: 1; }
+                    HorizontalLayout { alignment: start; FieldButton { text: "Reset to defaults"; clicked => { root.reset(); } } }
+                }
+                VerticalLayout {
+                    width: 400px;
+                    spacing: 20px;
+                    alignment: start;
+                    Card {
+                        title: "Zoom";
+                        Row { first: true; text: "Starting zoom"; ValueSlider { label: "Starting zoom"; minimum: 1; maximum: 20; step: 0.25; multiplying: true; value: root.prefs.start-zoom; text: root.zoom-text(self.value); moved(v) => { root.prefs.start-zoom = v; root.edited(); } } }
+                        Row { text: "Remember the last zoom"; Toggle { label: "Remember the last zoom"; checked: root.prefs.remember-zoom; toggled(v) => { root.prefs.remember-zoom = v; root.edited(); } } }
+                        Row { text: "Smallest zoom"; ValueSlider { label: "Smallest zoom"; minimum: 1; maximum: 10; step: 0.25; multiplying: true; value: root.prefs.min-zoom; text: root.zoom-text(self.value); moved(v) => { root.prefs.min-zoom = v; root.edited(); } } }
+                        Row { text: "Largest zoom"; ValueSlider { label: "Largest zoom"; minimum: 2; maximum: 20; step: 0.25; multiplying: true; value: root.prefs.max-zoom; text: root.zoom-text(self.value); moved(v) => { root.prefs.max-zoom = v; root.edited(); } } }
+                        Row { text: "Scroll to change the zoom"; Toggle { label: "Scroll to change the zoom"; checked: root.prefs.scroll-to-zoom; toggled(v) => { root.prefs.scroll-to-zoom = v; root.edited(); } } }
+                        Row { text: "Zoom per scroll step"; ValueSlider { label: "Zoom per scroll step"; minimum: 5; maximum: 100; step: 5; value: root.prefs.scroll-step; text: self.value + "%"; moved(v) => { root.prefs.scroll-step = v; root.edited(); } } }
+                        Row { text: "Smooth zoom"; Toggle { label: "Smooth zoom"; checked: root.prefs.smooth-zoom; toggled(v) => { root.prefs.smooth-zoom = v; root.edited(); } } }
+                        Row { text: "Show the mouse cursor"; Toggle { label: "Show the mouse cursor"; checked: root.prefs.show-cursor; toggled(v) => { root.prefs.show-cursor = v; root.edited(); } } }
+                    }
+                    Card {
+                        title: "Spotlight";
+                        Row { first: true; text: "Dim around the cursor"; Toggle { label: "Dim the screen around the cursor"; checked: root.prefs.spotlight; toggled(v) => { root.prefs.spotlight = v; root.edited(); } } }
+                        Row { text: "Circle radius"; ValueSlider { label: "Circle radius"; minimum: 50; maximum: 600; step: 10; value: root.prefs.spotlight-radius; text: self.value + " px"; moved(v) => { root.prefs.spotlight-radius = v; root.edited(); } } }
+                        Row { text: "Soft edge"; ValueSlider { label: "Soft edge"; minimum: 0; maximum: 200; step: 5; value: root.prefs.spotlight-edge; text: self.value + " px"; moved(v) => { root.prefs.spotlight-edge = v; root.edited(); } } }
+                        Row { text: "Darkness"; ValueSlider { label: "Darkness"; minimum: 10; maximum: 100; step: 1; value: root.prefs.spotlight-darkness; text: self.value + "%"; moved(v) => { root.prefs.spotlight-darkness = v; root.edited(); } } }
+                    }
+                }
+            }
+        }
+    }
+}

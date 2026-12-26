@@ -1,0 +1,23 @@
+import { Palette } from "std-widgets.slint";
+
+// Lupa's colors. The main theme is blackout: a pure black background with neutral greys.
+export global Theme {
+    // Windows' high contrast setting: nothing may be faint.
+    in property <bool> contrast;
+    in-out property <bool> dark: Palette.color-scheme == ColorScheme.dark;
+    out property <string> font: "Segoe UI Variable Text";
+    out property <brush> back: dark ? #000000 : #f2f4f7;
+    out property <brush> card: dark ? #0a0a0a : #ffffff;
+    out property <brush> card-line: dark ? (contrast ? #ffffff : #ffffff17) : (contrast ? #000000 : #0b1a2b14);
+    out property <brush> divider: dark ? #ffffff0f : #0b1a2b0d;
+    out property <brush> field: dark ? #1a1a1a : #edf0f4;
+    out property <brush> field-hover: dark ? #262626 : #e2e7ed;
+    out property <brush> track: dark ? #2e2e2e : #d3d9e1;
+    out property <brush> line: dark ? #8a8a8a : #76808f;
+    out property <brush> text: dark ? #f2f2f2 : #15171c;
+    out property <brush> muted: dark ? (contrast ? #ffffff : #a0a0a0) : (contrast ? #000000 : #59616e);
+    out property <brush> accent: dark ? #8fd3f4 : #0f6a94;
+    out property <brush> accent-hover: dark ? #a9def8 : #0c5a7e;
+    out property <brush> on-accent: dark ? #000000 : #ffffff;
+    out property <brush> danger: dark ? #ff9b8e : #b3261e;
+}
