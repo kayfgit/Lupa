@@ -1,6 +1,12 @@
 # Changelog
 
-## Unreleased
+## 2.0.1 (2026-12-30)
+
+**TL;DR**
+
+- The mouse no longer freezes for a moment when the spotlight turns on or off. It was worst with several or 4K monitors.
+- The spotlight needs much less memory on those setups.
+- It hasn't been tried on several real monitors yet. If you have them, [tell us how it goes](https://github.com/kayfgit/Lupa/issues/2).
 
 ### Bug Fixes
 
