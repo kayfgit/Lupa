@@ -1,4 +1,6 @@
-//! The picture of the spotlight: black with a clear, soft-edged circle.
+//! The spotlight: a small picture of a soft-edged circle, and four plain pieces that dim the rest. A
+//! picture of everything would be far bigger than all monitors together, and drawing it takes long
+//! enough to hold up the mouse.
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Rect {
@@ -8,41 +10,27 @@ pub struct Rect {
     pub bottom: i32,
 }
 
-/// How far the picture goes from the circle's center to each side.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct Reach {
-    pub left: i32,
-    pub top: i32,
-    pub right: i32,
-    pub bottom: i32,
-}
-
-fn needed(distance: i32, level: f64) -> i32 {
-    (f64::from(distance) / level).ceil() as i32 + 1
-}
-
-impl Reach {
-    /// How far it must go to cover the magnified view with the cursor at this point. While zooming,
-    /// this keeps it near the size of the screens; big ones take long enough to make the mouse lag.
-    pub fn from_cursor((x, y): (i32, i32), screen: Rect, level: f64) -> Self {
-        Self {
-            left: needed(x - screen.left, level),
-            top: needed(y - screen.top, level),
-            right: needed(screen.right - x, level),
-            bottom: needed(screen.bottom - y, level),
-        }
-    }
-
-    /// Enough for any cursor position, so that once zoomed the picture never has to be redrawn.
-    pub fn from_anywhere(screen: Rect, level: f64) -> Self {
-        let x = needed(screen.right - screen.left, level);
-        let y = needed(screen.bottom - screen.top, level);
-        Self { left: x, top: y, right: x, bottom: y }
-    }
-
-    pub fn covers(&self, other: &Self) -> bool {
-        self.left >= other.left && self.top >= other.top && self.right >= other.right && self.bottom >= other.bottom
-    }
+/// Where the pieces go to cover the magnified view, with the cursor at this point: a square of twice
+/// `half` for the circle, then what's to the left, right, top and bottom of it.
+///
+/// Their sizes depend only on `half` and the screen, so that zooming and following the cursor just move
+/// them. `screen` is all monitors together.
+pub fn pieces((x, y): (i32, i32), screen: Rect, level: f64, half: i32) -> [Rect; 5] {
+    let (width, height) = (screen.right - screen.left, screen.bottom - screen.top);
+    // What's visible is the screen, shrunk towards the cursor. The tall pieces have its middle in theirs,
+    // so the more it's zoomed, the more room there is for the view to move before they catch up.
+    let middle = f64::from(y) + (f64::from(screen.top + screen.bottom) / 2.0 - f64::from(y)) / level;
+    // A pixel more at both ends, for rounding.
+    let top = middle.round() as i32 - height / 2 - 1;
+    let bottom = top + height + 3;
+    let (left, right) = (x - half, x + half);
+    [
+        Rect { left, top: y - half, right, bottom: y + half },
+        Rect { left: left - width, top, right: left, bottom },
+        Rect { left: right, top, right: right + width, bottom },
+        Rect { left, top: y - half - height, right, bottom: y - half },
+        Rect { left, top: y + half, right, bottom: y + half + height },
+    ]
 }
 
 /// The circle, in pixels. `dim` is how dark it is outside: 0 is no dimming, 255 solid black.
@@ -119,22 +107,37 @@ mod tests {
         assert!(paint(&[(WHOLE, 10.0, 0.0)]).iter().all(|&p| alpha(p) == 0 || alpha(p) == 200));
     }
 
-    // The picture has to reach every corner of every monitor, and still cover them all from any cursor
-    // position once the zoom has settled.
+    // Together the pieces have to dim every corner of every monitor, and never overlap: that would be darker.
     #[test]
-    fn reaches_all_monitors() {
-        for (left, top, width, height) in [(0, 0, 1920, 1080), (-1920, -200, 2944, 1080), (-3840, -2160, 7680, 4320)] {
+    fn pieces_cover_all_monitors_without_overlapping() {
+        for (left, top, width, height) in [(0, 0, 1920, 1080), (-1920, -200, 2944, 1081), (-3840, -671, 7680, 2160)] {
             let screen = Rect { left, top, right: left + width, bottom: top + height };
-            for level in [1.0, 1.37, 2.0, 20.0] {
-                for (x, y) in [(left, top), (screen.right - 1, screen.bottom - 1), (0, 0)] {
-                    for reach in [Reach::from_cursor((x, y), screen, level), Reach::from_anywhere(screen, level)] {
-                        // What's visible: the screens, shrunk towards the cursor.
-                        assert!(f64::from(-reach.left) <= f64::from(screen.left - x) / level);
-                        assert!(f64::from(-reach.top) <= f64::from(screen.top - y) / level);
-                        assert!(f64::from(reach.right) >= f64::from(screen.right - x) / level);
-                        assert!(f64::from(reach.bottom) >= f64::from(screen.bottom - y) / level);
+            let (last_x, last_y) = (screen.right - 1, screen.bottom - 1);
+            for level in [1.0, 1.003, 1.37, 2.0, 3.5, 20.0] {
+                for cursor in [(left, top), (last_x, last_y), (left, last_y), (0, 0), (left + width / 2, top + height / 2)] {
+                    let pieces = pieces(cursor, screen, level, 241);
+                    let shown = |at: i32, cursor: i32| f64::from(cursor) + f64::from(at - cursor) / level;
+                    for i in 0..=40 {
+                        for j in 0..=40 {
+                            let x = shown(left + (width - 1) * i / 40, cursor.0).floor() as i32;
+                            let y = shown(top + (height - 1) * j / 40, cursor.1).floor() as i32;
+                            let over = pieces.iter().filter(|p| (p.left..p.right).contains(&x) && (p.top..p.bottom).contains(&y));
+                            assert_eq!(over.count(), 1, "({x}, {y}) with the cursor at {cursor:?}, {level}x");
+                        }
                     }
                 }
+            }
+        }
+    }
+
+    // Resizing a window this big means painting it again, which is what made the mouse stall.
+    #[test]
+    fn pieces_keep_their_size() {
+        let screen = Rect { left: -3840, top: -671, right: 3840, bottom: 1489 };
+        let sizes = |cursor, level| pieces(cursor, screen, level, 241).map(|p| (p.right - p.left, p.bottom - p.top));
+        for level in [1.0, 1.01, 1.5, 7.3] {
+            for cursor in [(-3840, -671), (17, 33), (3839, 1488)] {
+                assert_eq!(sizes(cursor, level), sizes((0, 0), 1.0));
             }
         }
     }
